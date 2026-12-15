@@ -105,7 +105,10 @@ registerPatchTask(
 
 registerPatchTask(
     taskName = "patchKeyboard",
-    patchNames = listOf("Change Identity", "Enable Inline Autofill", "Bypass Stock Limit"),
+    patchNames = listOf(
+        "Change Identity", "Enable Inline Autofill", "Bypass Stock Limit",
+        "RealOS Feature Inject",
+    ),
     apkKey = "morphe.apk.keyboard",
     outputName = "keyboard-patched.apk",
 )
