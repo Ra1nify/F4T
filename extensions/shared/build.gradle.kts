@@ -1,7 +1,7 @@
 
 
 extension {
-    name = "extensions/extension.mpe"
+    name = "extensions/shared.mpe"
 }
 
 android {
@@ -40,7 +40,7 @@ val generateBundleVersion = tasks.register("generateBundleVersion") {
     }
 }
 
-android.sourceSets.getByName("main").java.srcDir(generatedVersionDir)
+android.sourceSets.getByName("main").java.directories.add(generatedVersionDir.absolutePath)
 
 // Compile tasks read the generated source, so they have to wait for it.
 
