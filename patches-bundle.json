@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-09T10:22:42",
-  "description": "## 26.12.09.8-dev.1758c90 (2026-12-09)\n\n> Automated build from `dev`. Not a release.\n\nRange: `v26.11.23.7`..`HEAD` (7 commit(s))\n\n### Other Changes\n\n- update docs, fix default values",
-  "download_url": "https://github.com/Ra1nify/F4T/releases/download/dev-latest/dev-26.12.09.8-dev.1758c90.mpp",
-  "version": "26.12.09.8-dev.1758c90",
+  "created_at": "2026-12-15T08:39:37",
+  "description": "## 26.12.15.8-dev.c376f00 (2026-12-15)\n\n> Automated build from `dev`. Not a release.\n\nRange: `v26.11.23.7`..`HEAD` (11 commit(s))\n\n### ✨ New Features\n\n- **keyboard:** add RealOS Feature Inject patch bundle",
+  "download_url": "https://github.com/Ra1nify/F4T/releases/download/dev-latest/dev-26.12.15.8-dev.c376f00.mpp",
+  "version": "26.12.15.8-dev.c376f00",
   "public_key": "wGSDpm8PUyXbMttflq6mv3q5LKaI8iTvDRxr76V8P+U="
 }
