@@ -69,6 +69,9 @@ jobs:
     needs: prepare
     strategy:
       fail-fast: false
+      # Serialize flavors: parallel cold-cache runners burst-download the same plugin
+      # artifacts and trip Maven Central rate limits (HTTP 429).
+      max-parallel: 1
       matrix:
         flavor: ${{ fromJSON(needs.prepare.outputs.flavors) }}
     uses: ./.github/workflows/build-mpp.yml
