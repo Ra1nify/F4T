@@ -154,7 +154,10 @@ final class XChatBridge {
             public void run() {
                 try {
                     Object syncCtrl = getSingleton(graph, "syncController");
-                    if (syncCtrl == null) return;
+                    if (syncCtrl == null) {
+                        Log.w(TAG, "XChat triggerSync: sync controller unavailable");
+                        return;
+                    }
                     // Invoke only the two known sync entry points (hybrid pull + reconnect).
                     // Never blind-invoke every void method: a future close/clear/stop
                     // method on this controller must not run here.
@@ -177,9 +180,15 @@ final class XChatBridge {
                         try {
                             m.invoke(syncCtrl);
                             invoked++;
+                            Log.i(TAG, "XChat triggerSync invoked " + m.getName()
+                                    + " on " + syncCtrl.getClass().getName());
                         } catch (Throwable inner) {
                             Log.w(TAG, "XChat sync method " + m.getName() + " failed", inner);
                         }
+                    }
+                    if (invoked == 0) {
+                        Log.w(TAG, "XChat triggerSync: no sync entry point invoked on "
+                                + syncCtrl.getClass().getName());
                     }
                 } catch (Throwable t) {
                     Log.w(TAG, "XChat triggerSync failed", t);
@@ -1020,6 +1029,129 @@ final class XChatBridge {
                     out.message = t.getClass().getSimpleName();
                 }
                 notifyRecovery(cb, out);
+            }
+        });
+    }
+
+    /**
+     * Creates a custom XChat passcode backup of the current device keys through the
+     * host keypair manager's create flow (Custom passcode type), mirroring stock
+     * onboarding. Never logs or persists the PIN.
+     */
+    static void createPasscode(final String pin, final BoolCallback cb) {
+        if (pin == null || pin.trim().isEmpty()) {
+            notifyBool(cb, false, "invalid_pin");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(cb, false, "xchat_graph_unavailable");
+            return;
+        }
+        final String secret = pin.trim();
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object keypairMgr = findSingletonDeep(graph, "keypairManager");
+                    if (keypairMgr == null) {
+                        notifyBool(cb, false, "keypair_manager_unavailable");
+                        return;
+                    }
+                    Class<?> customCls = loadClass("passcodeCustomType");
+                    if (customCls == null) {
+                        notifyBool(cb, false, "passcode_type_unavailable");
+                        return;
+                    }
+                    Object customObj = constructSingleStringWrapper(customCls, secret);
+                    if (customObj == null) {
+                        notifyBool(cb, false, "passcode_type_unavailable");
+                        return;
+                    }
+                    Method createMethod = findCreatePasscodeMethod(keypairMgr, customCls);
+                    if (createMethod == null) {
+                        notifyBool(cb, false, "create_passcode_unavailable");
+                        return;
+                    }
+                    createMethod.setAccessible(true);
+                    Object res = invokeSuspend(keypairMgr, createMethod,
+                            new Object[]{customObj, null});
+                    String detail = parsePasscodeCreateResult(res);
+                    boolean ok = detail == null;
+                    Log.i(TAG, "XChat createPasscode via " + createMethod.getName()
+                            + " -> " + (res != null ? res.getClass().getSimpleName() : "null"));
+                    if (ok) {
+                        Context ctx = HarpyAccount.getAppContext();
+                        if (ctx != null) DmStore.refresh(ctx);
+                        triggerSync();
+                    }
+                    notifyBool(cb, ok, ok ? "ok" : detail);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat createPasscode failed", t);
+                    notifyBool(cb, false, t.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
+    private static Method findCreatePasscodeMethod(Object keypairMgr, Class<?> customCls) {
+        Method fallback = null;
+        for (Method m : keypairMgr.getClass().getDeclaredMethods()) {
+            if (Modifier.isStatic(m.getModifiers())) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 2 && p[0] == customCls && isContinuationParam(p[1])) {
+                if ("e".equals(m.getName())) return m;
+                if (fallback == null) fallback = m;
+            }
+        }
+        return fallback;
+    }
+
+    /** Returns null on host Success, otherwise a short non-secret failure reason. */
+    private static String parsePasscodeCreateResult(Object res) {
+        if (res == null) return "Transient";
+        String text = String.valueOf(res);
+        if (text.startsWith("Success")) return null;
+        if (text.startsWith("Failure")) {
+            String reason = extractBetween(text, "reason=", ")");
+            return reason.isEmpty() ? "Failure" : reason.trim();
+        }
+        for (Field f : res.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(f.getModifiers())) continue;
+            try {
+                f.setAccessible(true);
+                Object v = f.get(res);
+                if (v instanceof Enum<?>) return ((Enum<?>) v).name();
+            } catch (Throwable ignored) {
+            }
+        }
+        return res.getClass().getSimpleName();
+    }
+
+    /**
+     * Deletes this device's local XChat key material (see DmStore). The server backup
+     * is untouched; callers must only offer this while a host backup is registered so
+     * the state stays recoverable via PIN unlock. Never logs key material.
+     */
+    static void deleteLocalKeys(final BoolCallback cb) {
+        if (cb == null) return;
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                Context ctx = HarpyAccount.getAppContext();
+                if (ctx == null) {
+                    notifyBool(cb, false, "app_context_unavailable");
+                    return;
+                }
+                int deleted = DmStore.deleteLocalKeyMaterial(ctx);
+                if (deleted > 0) {
+                    DmStore.refresh(ctx);
+                    notifyBool(cb, true, "deleted_" + deleted);
+                } else if (deleted == 0) {
+                    notifyBool(cb, false, "no_local_keys");
+                } else {
+                    notifyBool(cb, false, "live_db_unavailable");
+                }
             }
         });
     }

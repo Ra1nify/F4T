@@ -296,6 +296,24 @@ final class DmStore {
             return frameworkDb.rawQuery(sql, args);
         }
 
+        private java.lang.reflect.Method requeryExecSql;
+
+        void execSql(String sql) {
+            if (requeryDb != null) {
+                try {
+                    if (requeryExecSql == null) {
+                        requeryExecSql = requeryDb.getClass()
+                                .getMethod("execSQL", String.class);
+                    }
+                    requeryExecSql.invoke(requeryDb, sql);
+                } catch (Throwable t) {
+                    throw new RuntimeException("requery execSQL failed", t);
+                }
+                return;
+            }
+            frameworkDb.execSQL(sql);
+        }
+
         void closeIfOwned() {
             if (!closeOnExit) return;
             if (requeryDb != null) {
@@ -1790,6 +1808,65 @@ final class DmStore {
             closeQuietly(db);
         }
         return status;
+    }
+
+    /**
+     * Deletes this device's local XChat key material and keypair version rows through
+     * the host's live database connection, simulating a device whose local keys were
+     * cleared. Already-decrypted entries and the server backup are untouched, so the
+     * state is recoverable via the PIN unlock flow while a backup is registered.
+     * Returns the number of deleted rows, 0 when nothing was present, or -1 when the
+     * host live connection is unavailable (fail-closed: never writes via a second
+     * read-only engine). Never logs key bytes or tags.
+     */
+    static int deleteLocalKeyMaterial(Context context) {
+        if (context == null) return -1;
+        String userId = resolveUserId(context);
+        if (userId == null || userId.isEmpty()) return -1;
+        File dbFile = context.getDatabasePath(userId + "-dmv2.db");
+        if (!dbFile.exists()) return -1;
+        DbHandle db = openDb(dbFile.getAbsolutePath());
+        if (db == null || !"requery-live".equals(db.engine)) return -1;
+        try {
+            int materialRows = 0;
+            int versionRows = 0;
+            if (hasTable(db, "dm_key_material")) {
+                Cursor c = db.rawQuery("SELECT COUNT(*) FROM dm_key_material", null);
+                try {
+                    if (c.moveToFirst() && !c.isNull(0)) materialRows = c.getInt(0);
+                } finally {
+                    closeQuietly(c);
+                }
+            }
+            if (hasTable(db, "dm_my_keypair_versions")) {
+                Cursor c = db.rawQuery(
+                        "SELECT COUNT(*) FROM dm_my_keypair_versions", null);
+                try {
+                    if (c.moveToFirst() && !c.isNull(0)) versionRows = c.getInt(0);
+                } finally {
+                    closeQuietly(c);
+                }
+            }
+            int total = materialRows + versionRows;
+            if (total <= 0) return 0;
+            if (materialRows > 0) db.execSql("DELETE FROM dm_key_material");
+            if (versionRows > 0) db.execSql("DELETE FROM dm_my_keypair_versions");
+            Log.i(TAG, "dm local key material deleted rows=" + total);
+            return total;
+        } catch (Throwable t) {
+            Log.w(TAG, "deleteLocalKeyMaterial failed", t);
+            return -1;
+        } finally {
+            closeQuietly(db);
+        }
+    }
+
+    /**
+     * Archived conversations for the archived folder view. S3 iteration slice owns
+     * the real implementation (shared read path with an archived flag).
+     */
+    static List<MessagesModel.Conversation> loadArchivedConversations(Context context) {
+        return Collections.emptyList();
     }
 
     /** Reads cached public keys and verified flag to compute X's exact 12x5 safety number. */

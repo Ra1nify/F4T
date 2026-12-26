@@ -231,6 +231,10 @@ final class SettingsPage implements HarpyPage {
     private TextView qualityValueView;
     private TextView autoplayGifsValueView;
     private TextView autoplayVideosValueView;
+    private TextView swipeRightValueView;
+    private TextView swipeLeftValueView;
+    private String swipeRightAction = "like";
+    private String swipeLeftAction = "reply";
 
     SettingsPage(Activity activity, Host host, HarpyTheme theme,
                  boolean hidePromoted, boolean hideAppBar, boolean compact,
@@ -254,6 +258,12 @@ final class SettingsPage implements HarpyPage {
         try {
             this.dataSaver = activity.getSharedPreferences("f4t_harpy",
                     android.content.Context.MODE_PRIVATE).getBoolean("dataSaver", false);
+            android.content.SharedPreferences swipePrefs = activity.getSharedPreferences(
+                    "f4t_harpy", android.content.Context.MODE_PRIVATE);
+            this.swipeRightAction = normalizeSwipeAction(
+                    swipePrefs.getString("timelineSwipeRightAction", "like"), "like");
+            this.swipeLeftAction = normalizeSwipeAction(
+                    swipePrefs.getString("timelineSwipeLeftAction", "reply"), "reply");
         } catch (Throwable ignored) {
         }
     }
@@ -539,6 +549,8 @@ final class SettingsPage implements HarpyPage {
         qualityValueView = null;
         autoplayGifsValueView = null;
         autoplayVideosValueView = null;
+        swipeRightValueView = null;
+        swipeLeftValueView = null;
         View topSpacer = new View(activity);
         topSpacer.setLayoutParams(new LinearLayout.LayoutParams(-1, topInsetPx));
         content.addView(topSpacer);
@@ -1222,6 +1234,30 @@ final class SettingsPage implements HarpyPage {
                         "show absolute tweet time"),
                 null, showAbsoluteTime, CHOICE_ABSOLUTE)),
                 topMarginParams(16));
+
+        View swipeRightRow = buildSubtitleNavRow(HarpyIcons.Icon.SEEK_FWD,
+                HarpyI18n.t("settings.swipe_right", "swipe right on a tweet"),
+                swipeActionLabel(swipeRightAction), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showSwipeActionDialog(true);
+                    }
+                });
+        swipeRightValueView = (TextView) swipeRightRow.findViewWithTag("row_subtitle");
+        content.addView(anchored("display_swipe_right", swipeRightRow), topMarginParams(12));
+
+        View swipeLeftRow = buildSubtitleNavRow(HarpyIcons.Icon.SEEK_BACK,
+                HarpyI18n.t("settings.swipe_left", "swipe left on a tweet"),
+                swipeActionLabel(swipeLeftAction), true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showSwipeActionDialog(false);
+                    }
+                });
+        swipeLeftValueView = (TextView) swipeLeftRow.findViewWithTag("row_subtitle");
+        content.addView(anchored("display_swipe_left", swipeLeftRow), topMarginParams(12));
     }
 
     private String layoutModeLabel(String mode) {
@@ -1278,6 +1314,82 @@ final class SettingsPage implements HarpyPage {
                         if (index < 0 || index >= codes.length) return;
                         layoutMode = codes[index];
                         host.onLayoutModeChanged(codes[index]);
+                    }
+                });
+    }
+
+    private static final String[] SWIPE_ACTION_CODES = {
+            "none", "like", "reply", "retweet", "more", "open"};
+
+    private static String normalizeSwipeAction(String value, String fallback) {
+        if (value != null) {
+            for (String code : SWIPE_ACTION_CODES) {
+                if (code.equals(value)) return value;
+            }
+        }
+        return fallback;
+    }
+
+    private String swipeActionLabel(String code) {
+        if ("like".equals(code)) {
+            return HarpyI18n.t("settings.swipe_action_like", "like");
+        }
+        if ("reply".equals(code)) {
+            return HarpyI18n.t("settings.swipe_action_reply", "reply");
+        }
+        if ("retweet".equals(code)) {
+            return HarpyI18n.t("settings.swipe_action_retweet", "retweet");
+        }
+        if ("more".equals(code)) {
+            return HarpyI18n.t("settings.swipe_action_more", "more menu");
+        }
+        if ("open".equals(code)) {
+            return HarpyI18n.t("settings.swipe_action_open", "open tweet");
+        }
+        return HarpyI18n.t("settings.swipe_action_none", "none");
+    }
+
+    private void showSwipeActionDialog(final boolean rightward) {
+        String[] labels = new String[SWIPE_ACTION_CODES.length];
+        for (int i = 0; i < SWIPE_ACTION_CODES.length; i++) {
+            labels[i] = swipeActionLabel(SWIPE_ACTION_CODES[i]);
+        }
+        String current = rightward ? swipeRightAction : swipeLeftAction;
+        int selected = 0;
+        for (int i = 0; i < SWIPE_ACTION_CODES.length; i++) {
+            if (SWIPE_ACTION_CODES[i].equals(current)) {
+                selected = i;
+                break;
+            }
+        }
+        showRadioDialog(HarpyI18n.t(rightward ? "settings.swipe_right" : "settings.swipe_left",
+                        rightward ? "swipe right on a tweet" : "swipe left on a tweet"),
+                labels, selected, new RadioListener() {
+                    @Override
+                    public void onSelected(int index) {
+                        if (index < 0 || index >= SWIPE_ACTION_CODES.length) return;
+                        String code = SWIPE_ACTION_CODES[index];
+                        if (rightward) {
+                            swipeRightAction = code;
+                            if (swipeRightValueView != null) {
+                                swipeRightValueView.setText(swipeActionLabel(code));
+                            }
+                        } else {
+                            swipeLeftAction = code;
+                            if (swipeLeftValueView != null) {
+                                swipeLeftValueView.setText(swipeActionLabel(code));
+                            }
+                        }
+                        try {
+                            activity.getSharedPreferences("f4t_harpy",
+                                    android.content.Context.MODE_PRIVATE)
+                                    .edit()
+                                    .putString(rightward
+                                            ? "timelineSwipeRightAction"
+                                            : "timelineSwipeLeftAction", code)
+                                    .apply();
+                        } catch (Throwable ignored) {
+                        }
                     }
                 });
     }

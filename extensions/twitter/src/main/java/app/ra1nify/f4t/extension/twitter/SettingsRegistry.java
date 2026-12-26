@@ -220,6 +220,14 @@ final class SettingsRegistry {
                 HarpyI18n.t("settings.show_absolute_time", "show absolute tweet time"), "",
                 "absolute time date 绝对 时间",
                 SettingsPage.Section.DISPLAY, "display_absolute_time"));
+        list.add(search("swipe_right", HarpyIcons.Icon.SEEK_FWD,
+                HarpyI18n.t("settings.swipe_right", "swipe right on a tweet"), "",
+                "swipe right gesture like reply 时间线 手势 右滑",
+                SettingsPage.Section.DISPLAY, "display_swipe_right"));
+        list.add(search("swipe_left", HarpyIcons.Icon.SEEK_BACK,
+                HarpyI18n.t("settings.swipe_left", "swipe left on a tweet"), "",
+                "swipe left gesture like reply 时间线 手势 左滑",
+                SettingsPage.Section.DISPLAY, "display_swipe_left"));
         list.add(search("image_quality", HarpyIcons.Icon.PHOTO,
                 HarpyI18n.t("settings.tweet_image_quality", "tweet image quality"), "",
                 "image quality media 图片 画质",

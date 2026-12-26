@@ -240,6 +240,37 @@ final class BackendInstaller {
                             }
 
                             @Override
+                            public void createPasscode(
+                                    String pin,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                if (callback == null) return;
+                                XChatBridge.createPasscode(pin,
+                                        boolAdapter(callback, "create_passcode_failed"));
+                            }
+
+                            @Override
+                            public void resetPasscode(
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                if (callback == null) return;
+                                try {
+                                    runXChatMutation("resetPasscode", "xchat_reset_passcode",
+                                            new org.json.JSONObject(), callback);
+                                } catch (Throwable t) {
+                                    callback.onError(app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                            t.getMessage()));
+                                }
+                            }
+
+                            @Override
+                            public void deleteLocalKeys(
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                if (callback == null) return;
+                                XChatBridge.deleteLocalKeys(
+                                        boolAdapter(callback, "delete_local_keys_failed"));
+                            }
+
+                            @Override
                             public void fetchSafetyNumber(
                                     android.content.Context context, String peerUserId,
                                     final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<

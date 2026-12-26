@@ -14,6 +14,10 @@ public final class MessagesModel {
 
     interface Listener {
         void onConversationsChanged(List<Conversation> conversations);
+
+        /** DmStore load/open failure; reason is a short non-secret code. */
+        default void onLoadError(String reason) {
+        }
     }
 
     public static final class Attachment {
@@ -60,6 +64,7 @@ public final class MessagesModel {
         boolean unread;
         boolean isRequest;
         boolean isGroup;
+        boolean archived;
         final List<Message> messages = new ArrayList<>();
 
         TweetModel toSeedTweet() {
@@ -324,6 +329,20 @@ public final class MessagesModel {
             CONVERSATIONS.addAll(copy);
         }
         notifyListeners();
+    }
+
+    /** Publishes a DM load failure to listeners without clearing current conversations. */
+    static void submitLoadError(String reason) {
+        List<Listener> listeners;
+        synchronized (MessagesModel.class) {
+            listeners = new ArrayList<>(LISTENERS);
+        }
+        for (Listener l : listeners) {
+            try {
+                l.onLoadError(reason);
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     private static void mergeRecentPendingMessages(

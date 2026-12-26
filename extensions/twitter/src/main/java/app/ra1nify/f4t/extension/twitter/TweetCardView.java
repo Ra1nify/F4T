@@ -1144,7 +1144,49 @@ final class TweetCardView extends LinearLayout {
     }
 
     private boolean canSwipe() {
-        return !detailMode && nestedDepth == 0 && listener != null && model != null;
+        if (detailMode || nestedDepth != 0 || listener == null || model == null) return false;
+        return !SWIPE_ACTION_NONE.equals(swipeAction(true))
+                || !SWIPE_ACTION_NONE.equals(swipeAction(false));
+    }
+
+    private static final String SWIPE_ACTION_NONE = "none";
+    private static final String SWIPE_ACTION_LIKE = "like";
+    private static final String SWIPE_ACTION_REPLY = "reply";
+    private static final String SWIPE_ACTION_RETWEET = "retweet";
+    private static final String SWIPE_ACTION_MORE = "more";
+    private static final String SWIPE_ACTION_OPEN = "open";
+    private static final String PREF_SWIPE_RIGHT = "timelineSwipeRightAction";
+    private static final String PREF_SWIPE_LEFT = "timelineSwipeLeftAction";
+
+    private String swipeAction(boolean rightward) {
+        String fallback = rightward ? SWIPE_ACTION_LIKE : SWIPE_ACTION_REPLY;
+        try {
+            String value = getContext().getSharedPreferences("f4t_harpy",
+                    android.content.Context.MODE_PRIVATE)
+                    .getString(rightward ? PREF_SWIPE_RIGHT : PREF_SWIPE_LEFT, fallback);
+            if (SWIPE_ACTION_NONE.equals(value) || SWIPE_ACTION_LIKE.equals(value)
+                    || SWIPE_ACTION_REPLY.equals(value) || SWIPE_ACTION_RETWEET.equals(value)
+                    || SWIPE_ACTION_MORE.equals(value) || SWIPE_ACTION_OPEN.equals(value)) {
+                return value;
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    private void performSwipeAction(String action) {
+        if (listener == null || model == null || action == null) return;
+        if (SWIPE_ACTION_LIKE.equals(action)) {
+            listener.onLike(model);
+        } else if (SWIPE_ACTION_REPLY.equals(action)) {
+            listener.onReply(model);
+        } else if (SWIPE_ACTION_RETWEET.equals(action)) {
+            listener.onRetweetMenu(model, this);
+        } else if (SWIPE_ACTION_MORE.equals(action)) {
+            listener.onMore(model);
+        } else if (SWIPE_ACTION_OPEN.equals(action)) {
+            listener.onOpenTweet(model);
+        }
     }
 
     private void resetSwipe() {
@@ -1167,6 +1209,9 @@ final class TweetCardView extends LinearLayout {
             return false;
         }
         if (absX > Math.max(touchSlop, dp(24)) && absX > absY * 2.6f) {
+            // Only intercept when the swiped direction has an action assigned;
+            // otherwise leave the gesture to the parent (tab swipe / scrolling).
+            if (SWIPE_ACTION_NONE.equals(swipeAction(dx > 0f))) return false;
             if (!swipeIntercepted) {
                 swipeIntercepted = true;
                 swipeActive = true;
@@ -1238,14 +1283,13 @@ final class TweetCardView extends LinearLayout {
             boolean wasIntercepted = swipeIntercepted;
             resetSwipe();
             if (Math.abs(dx) > dp(72) && Math.abs(dx) > Math.abs(dy) * 2.6f) {
-                lastSwipeHandledAtMs = android.os.SystemClock.uptimeMillis();
-                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                if (dx > 0f) {
-                    listener.onLike(model);
-                } else {
-                    listener.onReply(model);
+                String swipeCode = swipeAction(dx > 0f);
+                if (!SWIPE_ACTION_NONE.equals(swipeCode)) {
+                    lastSwipeHandledAtMs = android.os.SystemClock.uptimeMillis();
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    performSwipeAction(swipeCode);
+                    return true;
                 }
-                return true;
             }
             if (wasIntercepted) return true;
             return super.onTouchEvent(ev);
