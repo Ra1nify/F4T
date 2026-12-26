@@ -34,12 +34,24 @@ private fun isContinuationType(desc: CharSequence): Boolean {
 }
 private const val COMPOSE_REGISTER_METHOD = "f4tRegisterHarpyCompose"
 
-/** Pure Harpy frontend shell backed by Stock X's headless per-user signed OkHttp/XChat core. */
+private const val STYLES_XML = "res/values/styles.xml"
+private const val MAIN_ACTIVITY_NAME = "com.x.android.main.MainActivity"
+private const val ICON_RESOURCE = "@mipmap/harpy_icon"
+private const val SPLASH_BG_COLOR = "#ff00030f"
+private const val APP_LABEL = "Harpy"
+private val ICON_DENSITIES = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
+
+/**
+ * Pure Harpy frontend shell backed by Stock X's headless per-user signed
+ * OkHttp/XChat core, plus the Harpy app identity (icon, label, splash).
+ */
 @Suppress("unused")
-val harpyTimelinePatch = patch(
-    name = "Harpy Timeline",
+val harpyPatch = patch(
+    name = "Harpy",
     description = "Replaces the stock X UI with a standalone Harpy frontend backed by Stock X's " +
-        "headless per-user authenticated OkHttp JSON transport and deterministic XChat E2EE graph.",
+        "headless per-user authenticated OkHttp JSON transport and deterministic XChat E2EE graph, " +
+        "and gives the patched app the Harpy identity: bundled adaptive icon layers, launcher " +
+        "label \"Harpy\", and the Harpy splash theme.",
     default = false,
 ) {
     compatibleWith(TWITTER)
@@ -60,6 +72,9 @@ val harpyTimelinePatch = patch(
         installComposeCapture(graphqlSpec, xchatSpec, apolloTypes.operationInterfaces)
         installMainLaunch()
         addActivities()
+        installIconResources()
+        val splashThemeName = installManifestIdentity()
+        installSplashTheme(splashThemeName)
     }
 }
 
@@ -295,6 +310,30 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val deleteMessageDesc = findUniqueQueryClass("DeleteMessageMutation", adapterTypes)
     val deleteConversationDesc = findUniqueQueryClass("ConversationDeleteMutation", adapterTypes)
     val removeFromGroupDesc = findUniqueQueryClass("RemoveFromGroupMutation", adapterTypes)
+    val resetPasscodeDesc = findUniqueQueryClass("ResetPasscodeMutation", adapterTypes)
+    val archiveConversationDesc = findUniqueQueryClass("ArchiveConversationMutation", adapterTypes)
+    val unarchiveConversationDesc = findUniqueQueryClass("UnarchiveConversationMutation", adapterTypes)
+    val pinPostDesc = findUniqueQueryClass("PinPostMutation", adapterTypes)
+    val unpinPostDesc = findUniqueQueryClass("UnpinPostMutation", adapterTypes)
+    val postHighlightsAddDesc = findUniqueQueryClass("PostHighlightsAddMutation", adapterTypes)
+    val postHighlightsDeleteDesc = findUniqueQueryClass("PostHighlightsDeleteMutation", adapterTypes)
+    val isPostHighlightedDesc = findUniqueQueryClass("IsPostHighlighted", adapterTypes)
+    val bookmarkAllDeleteDesc = findUniqueQueryClass("BookmarkAllDeleteMutation", adapterTypes)
+    val listPutBannerMediaDesc = findUniqueQueryClass("ListPutBannerMedia", adapterTypes)
+    val listDeleteBannerMediaDesc = findUniqueQueryClass("ListDeleteBannerMedia", adapterTypes)
+    val followRetweetsDesc = findUniqueQueryClass("FollowRetweets", adapterTypes)
+    val unfollowRetweetsDesc = findUniqueQueryClass("UnfollowRetweets", adapterTypes)
+    val userProfilePhotosDesc = findUniqueQueryClass("UserProfilePhotosTimelineQuery", adapterTypes)
+    val userProfileVideosDesc = findUniqueQueryClass("UserProfileVideosTimelineQuery", adapterTypes)
+    val aiTrendByIdDesc = findUniqueQueryClass("GetAiTrendById", adapterTypes)
+    val topicPageDesc = findUniqueQueryClass("GetTopicPage", adapterTypes)
+    val profileAnalyticsDesc = findUniqueQueryClass("ProfileAnalyticsQuery", adapterTypes)
+    val bookmarkCollectionsDesc = findUniqueQueryClass("GetBookmarkCollectionsQuery", adapterTypes)
+    val createBookmarkCollectionDesc = findUniqueQueryClass("CreateBookmarkCollection", adapterTypes)
+    val updateBookmarkCollectionDesc = findUniqueQueryClass("UpdateBookmarkCollectionMutation", adapterTypes)
+    val deleteBookmarkCollectionDesc = findUniqueQueryClass("DeleteBookmarkCollectionMutation", adapterTypes)
+    val addToBookmarkCollectionDesc = findUniqueQueryClass("TweetAddToBookmarkCollectionMutation", adapterTypes)
+    val bookmarkCollectionTimelineDesc = findUniqueQueryClass("BookmarkCollectionTimelineQuery", adapterTypes)
     val articleEntitiesSliceDesc = findUniqueQueryClass("ArticleEntitiesSlice", adapterTypes)
     val articleCreateDraftDesc = findUniqueQueryClass("ArticleEntityCreateDraft", adapterTypes)
     val articleByIdDesc = findUniqueQueryClass("ArticleEntityResultByRestId", adapterTypes)
@@ -405,6 +444,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "deleteMessage=${descriptorToClassName(deleteMessageDesc)}",
         "deleteConversation=${descriptorToClassName(deleteConversationDesc)}",
         "removeFromGroup=${descriptorToClassName(removeFromGroupDesc)}",
+        "resetPasscode=${descriptorToClassName(resetPasscodeDesc)}",
         "articleEntitiesSlice=${descriptorToClassName(articleEntitiesSliceDesc)}",
         "articleCreateDraft=${descriptorToClassName(articleCreateDraftDesc)}",
         "articleById=${descriptorToClassName(articleByIdDesc)}",
@@ -414,6 +454,29 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "articlePublish=${descriptorToClassName(articlePublishDesc)}",
         "articleUnpublish=${descriptorToClassName(articleUnpublishDesc)}",
         "articleDelete=${descriptorToClassName(articleDeleteDesc)}",
+        "archiveConversation=${descriptorToClassName(archiveConversationDesc)}",
+        "unarchiveConversation=${descriptorToClassName(unarchiveConversationDesc)}",
+        "pinPost=${descriptorToClassName(pinPostDesc)}",
+        "unpinPost=${descriptorToClassName(unpinPostDesc)}",
+        "postHighlightsAdd=${descriptorToClassName(postHighlightsAddDesc)}",
+        "postHighlightsDelete=${descriptorToClassName(postHighlightsDeleteDesc)}",
+        "isPostHighlighted=${descriptorToClassName(isPostHighlightedDesc)}",
+        "bookmarkAllDelete=${descriptorToClassName(bookmarkAllDeleteDesc)}",
+        "listPutBannerMedia=${descriptorToClassName(listPutBannerMediaDesc)}",
+        "listDeleteBannerMedia=${descriptorToClassName(listDeleteBannerMediaDesc)}",
+        "followRetweets=${descriptorToClassName(followRetweetsDesc)}",
+        "unfollowRetweets=${descriptorToClassName(unfollowRetweetsDesc)}",
+        "userProfilePhotos=${descriptorToClassName(userProfilePhotosDesc)}",
+        "userProfileVideos=${descriptorToClassName(userProfileVideosDesc)}",
+        "aiTrendById=${descriptorToClassName(aiTrendByIdDesc)}",
+        "topicPage=${descriptorToClassName(topicPageDesc)}",
+        "profileAnalytics=${descriptorToClassName(profileAnalyticsDesc)}",
+        "bookmarkCollections=${descriptorToClassName(bookmarkCollectionsDesc)}",
+        "createBookmarkCollection=${descriptorToClassName(createBookmarkCollectionDesc)}",
+        "updateBookmarkCollection=${descriptorToClassName(updateBookmarkCollectionDesc)}",
+        "deleteBookmarkCollection=${descriptorToClassName(deleteBookmarkCollectionDesc)}",
+        "addToBookmarkCollection=${descriptorToClassName(addToBookmarkCollectionDesc)}",
+        "bookmarkCollectionTimeline=${descriptorToClassName(bookmarkCollectionTimelineDesc)}",
     ).joinToString("|")
 
     val specKeys = packedSpec.split('|').map { it.substringBefore('=') }
@@ -447,10 +510,17 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "getMessageReadTimestamps", "muteConversation", "unmuteConversation",
         "getChatThemes", "setChatTheme", "updateConversationTtl", "removeConversationTtl",
         "createXChatInviteLink", "disableGroupInvite",
-        "deleteMessage", "deleteConversation", "removeFromGroup",
+        "deleteMessage", "deleteConversation", "removeFromGroup", "resetPasscode",
         "articleEntitiesSlice", "articleCreateDraft", "articleById",
         "articleUpdateTitle", "articleUpdateContent", "articleUpdateCover",
         "articlePublish", "articleUnpublish", "articleDelete",
+        "archiveConversation", "unarchiveConversation", "pinPost", "unpinPost",
+        "postHighlightsAdd", "postHighlightsDelete", "isPostHighlighted",
+        "bookmarkAllDelete", "listPutBannerMedia", "listDeleteBannerMedia",
+        "followRetweets", "unfollowRetweets", "userProfilePhotos", "userProfileVideos",
+        "aiTrendById", "topicPage", "profileAnalytics",
+        "bookmarkCollections", "createBookmarkCollection", "updateBookmarkCollection",
+        "deleteBookmarkCollection", "addToBookmarkCollection", "bookmarkCollectionTimeline",
     )
     if (specKeys.size != specKeys.toSet().size || specKeys.toSet() != expectedKeys.toSet()) {
         throw PatchException(
@@ -784,6 +854,10 @@ private fun installXChatHooks(): String {
         "expected SendTextParams ctor on $sendTextParamsDesc"
     )
     val replyMessageItemDesc = sendTextCtor.parameterTypes[4].toString()
+    val passcodeCustomTypeDesc = findUniqueTypeClass("xchatPasscodeCustom") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/model/") &&
+            classDef.methods.any { it.hasStrings("Custom(pin=") }
+    }
 
     val spec = listOf(
         "sendHandler=${descriptorToClassName(sendHandlerDesc)}",
@@ -820,6 +894,7 @@ private fun installXChatHooks(): String {
         "reactionHandler=${descriptorToClassName(reactionHandlerDesc)}",
         "seqIdClass=${descriptorToClassName(seqIdDesc)}",
         "replyMessageItem=${descriptorToClassName(replyMessageItemDesc)}",
+        "passcodeCustomType=${descriptorToClassName(passcodeCustomTypeDesc)}",
     ).joinToString("|")
     println("[twitter] XChat types resolved (${spec.split('|').size} entries)")
     return spec
@@ -1122,4 +1197,117 @@ private fun Method.hasDmEntryInsertString(): Boolean {
         ((instruction as? ReferenceInstruction)?.reference as? StringReference)?.string
             ?.startsWith("INSERT INTO dm_entry (") == true
     } == true
+}
+
+/** Stages the bundled Harpy launcher icon layers and adaptive-icon descriptor. */
+private fun installIconResources() {
+    for (density in ICON_DENSITIES) {
+        for (role in listOf("foreground", "monochrome", "background")) {
+            val sourceName = "harpy_icon_${role}_${density}.png"
+            val bytes = inputStreamFromBundledResource("harpy_icon", sourceName)
+                ?.use { it.readBytes() }
+                ?: throw PatchException(
+                    "bundled icon resource \"harpy_icon/$sourceName\" is missing from the patch bundle"
+                )
+            val destination = resourceFile("res/mipmap-$density/harpy_icon_$role.png", false)
+            destination.parentFile?.mkdirs()
+            destination.writeBytes(bytes)
+            if (!destination.isFile || destination.length() != bytes.size.toLong()) {
+                throw PatchException(
+                    "failed to stage icon layer \"$sourceName\" " +
+                        "(staged ${destination.length()} of ${bytes.size} bytes)"
+                )
+            }
+        }
+    }
+
+    val iconFile = resourceFile("res/mipmap-anydpi-v26/harpy_icon.xml", false)
+    iconFile.parentFile?.mkdirs()
+    iconFile.writeText(
+        """
+        <?xml version="1.0" encoding="utf-8"?>
+        <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@mipmap/harpy_icon_background" />
+            <foreground android:drawable="@mipmap/harpy_icon_foreground" />
+            <monochrome android:drawable="@mipmap/harpy_icon_monochrome" />
+        </adaptive-icon>
+        """.trimIndent() + "\n"
+    )
+    println("[twitter] Harpy icon resources staged (${ICON_DENSITIES.size} densities + adaptive xml)")
+}
+
+/** Points the host manifest application icon/roundIcon/label at Harpy; returns the splash style name. */
+private fun installManifestIdentity(): String {
+    var splashThemeName: String? = null
+    resourceXml(MANIFEST).use { manifest ->
+        val root = manifest.root
+        if (root.tag != "manifest") {
+            throw PatchException(
+                "$MANIFEST has root element \"${root.tag}\", expected \"manifest\""
+            )
+        }
+        val application = manifest.elements("application").firstOrNull()
+            ?: throw PatchException("$MANIFEST declares no <application> element")
+        application.setAttribute("android:icon", ICON_RESOURCE)
+        application.setAttribute("android:roundIcon", ICON_RESOURCE)
+        application.setAttribute("android:label", APP_LABEL)
+        println("[twitter] manifest: application icon/roundIcon=$ICON_RESOURCE label=$APP_LABEL")
+
+        val mainActivities = application.elements("activity").filter {
+            it.attribute("android:name") == MAIN_ACTIVITY_NAME
+        }.toList()
+        if (mainActivities.size != 1) {
+            throw PatchException(
+                "found ${mainActivities.size} $MAIN_ACTIVITY_NAME declaration(s) in " +
+                    "$MANIFEST, expected exactly 1"
+            )
+        }
+        val themeAttr = mainActivities.single().attribute("android:theme")
+            ?: throw PatchException("$MAIN_ACTIVITY_NAME declares no android:theme attribute")
+        if (!themeAttr.startsWith("@style/")) {
+            throw PatchException(
+                "$MAIN_ACTIVITY_NAME android:theme=\"$themeAttr\" is not a @style/ reference"
+            )
+        }
+        splashThemeName = themeAttr.removePrefix("@style/")
+    }
+    return splashThemeName!!
+}
+
+/**
+ * Replaces the stock MainActivity splash theme attributes with Harpy's deep crow background
+ * (#00030F) and adaptive Harpy icon, plus a dark windowBackground fallback for API 28-30.
+ */
+private fun installSplashTheme(styleName: String) {
+    resourceXml(STYLES_XML).use { styles ->
+        val matchingStyles = styles.elements("style").filter {
+            it.attribute("name") == styleName
+        }.toList()
+        if (matchingStyles.size != 1) {
+            throw PatchException(
+                "found ${matchingStyles.size} <style name=\"$styleName\"> in $STYLES_XML, " +
+                    "expected exactly 1"
+            )
+        }
+        val style = matchingStyles.single()
+        val updates = mapOf(
+            "windowSplashScreenBackground" to SPLASH_BG_COLOR,
+            "windowSplashScreenAnimatedIcon" to ICON_RESOURCE,
+            "android:windowBackground" to SPLASH_BG_COLOR,
+        )
+        for ((itemName, itemValue) in updates) {
+            val existing = style.elements("item").firstOrNull {
+                it.attribute("name") == itemName
+            }
+            if (existing != null) {
+                existing.text = itemValue
+            } else {
+                style.appendChild("item") {
+                    setAttribute("name", itemName)
+                    text = itemValue
+                }
+            }
+        }
+        println("[twitter] styles: updated $styleName splash bg=$SPLASH_BG_COLOR icon=$ICON_RESOURCE")
+    }
 }
