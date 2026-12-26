@@ -99,14 +99,6 @@ final class SettingsPage implements HarpyPage {
 
         void onOpenSetup();
 
-        void onShowChangelogChanged(boolean show);
-
-        void onCrashReportsChanged(boolean enabled);
-
-        void onRestoreTimelineStartChanged(int mode);
-
-        void onRestoreTimelineRefreshChanged(boolean enabled);
-
         void onResetDisplaySettings();
 
         void onResetMediaSettings();
@@ -121,6 +113,21 @@ final class SettingsPage implements HarpyPage {
         }
 
         default void onOpenAccessibilitySettings() {
+        }
+
+        default void onOpenPrivacyCenter() {
+        }
+
+        default void onOpenMuteBlock() {
+        }
+
+        default void onOpenFollowRequests() {
+        }
+
+        default void onOpenOfflineCenter() {
+        }
+
+        default void onOpenAbout() {
         }
 
         void onSettingsBack();
@@ -175,10 +182,6 @@ final class SettingsPage implements HarpyPage {
     private boolean showDownloadDialog = true;
     private boolean performanceMode;
     private boolean use24Hour;
-    private boolean showChangelogDialog = true;
-    private boolean crashReports = true;
-    private int restoreStartMode = 2;
-    private boolean restoreRefresh;
     private boolean floatingCompose;
     private boolean bottomAppBar;
     private boolean openLinksExternally;
@@ -309,15 +312,6 @@ final class SettingsPage implements HarpyPage {
         if (content != null && (section == Section.MEDIA || section == Section.DISPLAY)) {
             rebuildInPlace();
         }
-    }
-
-    void setGeneralExtras(boolean showChangelog, boolean crashReports,
-                          int restoreStart, boolean restoreRefresh) {
-        this.showChangelogDialog = showChangelog;
-        this.crashReports = crashReports;
-        this.restoreStartMode = Math.max(0, Math.min(2, restoreStart));
-        this.restoreRefresh = restoreRefresh;
-        if (content != null && section == Section.GENERAL) rebuildInPlace();
     }
 
     void setSystemThemeAssignments(int lightIndex, int darkIndex) {
@@ -705,6 +699,21 @@ final class SettingsPage implements HarpyPage {
                 break;
             case SETUP_GUIDE:
                 host.onOpenSetup();
+                break;
+            case PRIVACY_CENTER:
+                host.onOpenPrivacyCenter();
+                break;
+            case MUTE_BLOCK:
+                host.onOpenMuteBlock();
+                break;
+            case FOLLOW_REQUESTS:
+                host.onOpenFollowRequests();
+                break;
+            case OFFLINE_CENTER:
+                host.onOpenOfflineCenter();
+                break;
+            case ABOUT:
+                host.onOpenAbout();
                 break;
             case SECTION:
             default:
@@ -1791,16 +1800,6 @@ final class SettingsPage implements HarpyPage {
         content.addView(buildHeader(HarpyI18n.t("settings.general", "general"), true),
                 topMarginParams(16));
         content.addView(spacer(16));
-        content.addView(buildSwitchRow(HarpyIcons.Icon.HISTORY,
-                HarpyI18n.t("settings.show_changelog", "show changelog dialog"),
-                HarpyI18n.t("settings.show_changelog_desc",
-                        "when the app has been updated"),
-                showChangelogDialog, CHOICE_CHANGELOG), topMarginParams(8));
-        content.addView(buildSwitchRow(HarpyIcons.Icon.SHIELD,
-                HarpyI18n.t("settings.crash_reports", "automatic crash reports"),
-                HarpyI18n.t("settings.crash_reports_desc",
-                        "anonymously report errors to improve harpy"),
-                crashReports, CHOICE_CRASH_REPORTS), topMarginParams(12));
         content.addView(anchored("general_performance", buildSwitchRow(HarpyIcons.Icon.GAUGE,
                 HarpyI18n.t("settings.performance_mode", "performance mode"),
                 HarpyI18n.t("settings.performance_desc", "reduces animations and effects"),
@@ -1834,42 +1833,6 @@ final class SettingsPage implements HarpyPage {
                                 });
                     }
                 })), topMarginParams(12));
-
-        final String[] restoreOptions = {
-                HarpyI18n.t("settings.restore_newest_read",
-                        "show newest already-read tweet"),
-                HarpyI18n.t("settings.restore_last_read", "show last read tweet"),
-                HarpyI18n.t("settings.restore_newest",
-                        "show newest tweet (don't restore position)"),
-        };
-        content.addView(anchored("general_restore_start", buildSubtitleNavRow(HarpyIcons.Icon.LIST_BULLET,
-                HarpyI18n.t("settings.restore_start",
-                        "restore home timeline position on app start"),
-                restoreOptions[Math.max(0, Math.min(2, restoreStartMode))],
-                true,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showRadioDialog(HarpyI18n.t("settings.restore_start",
-                                        "restore home timeline position on app start"),
-                                restoreOptions, restoreStartMode,
-                                new RadioListener() {
-                                    @Override
-                                    public void onSelected(int index) {
-                                        if (index < 0 || index >= restoreOptions.length) return;
-                                        restoreStartMode = index;
-                                        host.onRestoreTimelineStartChanged(index);
-                                        rebuildInPlace();
-                                    }
-                                });
-                    }
-                })), topMarginParams(12));
-        content.addView(anchored("general_restore_refresh", buildSwitchRow(HarpyIcons.Icon.REFRESH,
-                HarpyI18n.t("settings.restore_refresh",
-                        "restore home timeline position on refresh"),
-                HarpyI18n.t("settings.restore_refresh_desc",
-                        "restores your position in the home timeline after a refresh"),
-                restoreRefresh, CHOICE_RESTORE_REFRESH)), topMarginParams(12));
 
         LinearLayout appBarCard = expansionCard(
                 HarpyI18n.t("settings.home_app_bar", "home app bar"), expHomeAppBar,
@@ -2514,9 +2477,6 @@ final class SettingsPage implements HarpyPage {
     private static final int CHOICE_HIDE_SENSITIVE = 13;
     private static final int CHOICE_ABSOLUTE = 14;
     private static final int CHOICE_SHOW_DOWNLOAD = 15;
-    private static final int CHOICE_CHANGELOG = 16;
-    private static final int CHOICE_CRASH_REPORTS = 17;
-    private static final int CHOICE_RESTORE_REFRESH = 18;
     private static final int CHOICE_DATA_SAVER = 19;
     private static final int CHOICE_SIDE_COLUMN = 20;
 
@@ -2618,18 +2578,9 @@ final class SettingsPage implements HarpyPage {
         } else if (kind == CHOICE_SHOW_DOWNLOAD) {
             showDownloadDialog = isChecked;
             host.onShowDownloadDialogChanged(isChecked);
-        } else if (kind == CHOICE_CHANGELOG) {
-            showChangelogDialog = isChecked;
-            host.onShowChangelogChanged(isChecked);
-        } else if (kind == CHOICE_CRASH_REPORTS) {
-            crashReports = isChecked;
-            host.onCrashReportsChanged(isChecked);
         } else if (kind == CHOICE_DATA_SAVER) {
             dataSaver = isChecked;
             host.onDataSaverChanged(isChecked);
-        } else if (kind == CHOICE_RESTORE_REFRESH) {
-            restoreRefresh = isChecked;
-            host.onRestoreTimelineRefreshChanged(isChecked);
         } else if (kind == CHOICE_SIDE_COLUMN) {
             sideColumnEnabled = isChecked;
             host.onSideColumnEnabledChanged(isChecked);

@@ -21,7 +21,12 @@ final class SettingsRegistry {
         ACCESSIBILITY,
         SHARE_SCREENSHOT,
         TAB_CUSTOMIZATION,
-        SETUP_GUIDE
+        SETUP_GUIDE,
+        PRIVACY_CENTER,
+        MUTE_BLOCK,
+        FOLLOW_REQUESTS,
+        OFFLINE_CENTER,
+        ABOUT
     }
 
     static final class Entry {
@@ -177,10 +182,30 @@ final class SettingsRegistry {
                 HarpyI18n.t("settings.account", "account & security"),
                 HarpyI18n.t("settings.account_desc", "managed directly by X"),
                 SettingsPage.Section.ACCOUNT, Action.SECTION));
+        list.add(hub("privacy_center", Group.ACCOUNT, HarpyIcons.Icon.LOCK,
+                HarpyI18n.t("drawer.privacy_safety", "privacy & safety"),
+                "",
+                SettingsPage.Section.HUB, Action.PRIVACY_CENTER));
+        list.add(hub("mute_block", Group.ACCOUNT, HarpyIcons.Icon.SHIELD,
+                HarpyI18n.t("settings.mute_block", "blocked, muted & keywords"),
+                "",
+                SettingsPage.Section.HUB, Action.MUTE_BLOCK));
+        list.add(hub("follow_requests", Group.ACCOUNT, HarpyIcons.Icon.PERSON,
+                HarpyI18n.t("settings.follow_requests", "Follow requests"),
+                "",
+                SettingsPage.Section.HUB, Action.FOLLOW_REQUESTS));
         list.add(hub("clear_cache", Group.DATA, HarpyIcons.Icon.DELETE,
                 HarpyI18n.t("settings.clear_cache", "clear cached media"),
                 "",
                 SettingsPage.Section.HUB, Action.CLEAR_CACHE));
+        list.add(hub("offline_center", Group.DATA, HarpyIcons.Icon.DOWNLOAD,
+                HarpyI18n.t("offline.title", "offline center"),
+                "",
+                SettingsPage.Section.HUB, Action.OFFLINE_CENTER));
+        list.add(hub("version_updates", Group.DATA, HarpyIcons.Icon.INFO,
+                HarpyI18n.t("settings.about", "about"),
+                HarpyI18n.t("about.version_desc", "Harpy for X - F4T Morphe patch bundle"),
+                SettingsPage.Section.HUB, Action.ABOUT));
         list.add(hub("share_screenshot", Group.BEHAVIOR, HarpyIcons.Icon.SHARE,
                 HarpyI18n.t("system.share_screenshot", "share screenshot"),
                 HarpyI18n.t("system.share_screenshot_desc",
@@ -291,16 +316,6 @@ final class SettingsRegistry {
                 HarpyI18n.t("settings.function_button_position", "function button position"), "",
                 "function button floating fab top bar 按钮 悬浮",
                 SettingsPage.Section.GENERAL, "general_function_button"));
-        list.add(search("restore_start", HarpyIcons.Icon.LIST_BULLET,
-                HarpyI18n.t("settings.restore_start", "restore home timeline position on app start"), "",
-                "restore timeline scroll start 恢复 位置",
-                SettingsPage.Section.GENERAL, "general_restore_start"));
-        list.add(search("restore_refresh", HarpyIcons.Icon.REFRESH,
-                HarpyI18n.t("settings.restore_refresh", "restore home timeline position on refresh"),
-                HarpyI18n.t("settings.restore_refresh_desc",
-                        "restores your position in the home timeline after a refresh"),
-                "restore refresh timeline 刷新 恢复",
-                SettingsPage.Section.GENERAL, "general_restore_refresh"));
         list.add(search("home_app_bar", HarpyIcons.Icon.RECT_DOCK,
                 HarpyI18n.t("settings.home_app_bar", "home app bar"), "",
                 "app bar top bottom hide 导航栏 顶栏 底栏",

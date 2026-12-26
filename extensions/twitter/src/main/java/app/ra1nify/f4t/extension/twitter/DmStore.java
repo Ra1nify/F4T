@@ -30,6 +30,10 @@ final class DmStore {
     private static final String TAG = "F4THarpy";
     private static final String PREFS = "f4t_harpy";
     private static final String READ_SEQ_PREFIX = "dmReadSeq_";
+    // Newest rows scanned to find the latest renderable preview; only that message is kept.
+    private static final int PREVIEW_SCAN_LIMIT = 20;
+
+    private static final Map<String, java.util.Set<String>> COLUMN_CACHE = new HashMap<>();
 
     private static boolean loading;
     private static boolean pendingReload;
@@ -64,6 +68,7 @@ final class DmStore {
                         result = load(app);
                     } catch (Throwable t) {
                         Log.w(TAG, "dm load failed", t);
+                        MessagesModel.submitLoadError("load_failed");
                     }
                     String currentUid = resolveUserId(app);
                     boolean sameUser = expectedUid == null
@@ -171,18 +176,37 @@ final class DmStore {
     }
 
     private static List<MessagesModel.Conversation> load(Context context) {
+        return load(context, false);
+    }
+
+    // Null signals load failure (already reported); empty list means a successful empty inbox.
+    private static List<MessagesModel.Conversation> load(Context context, boolean archived) {
         String userId = resolveUserId(context);
-        if (userId == null || userId.isEmpty()) return Collections.emptyList();
+        if (userId == null || userId.isEmpty()) {
+            MessagesModel.submitLoadError("no_user");
+            return null;
+        }
         File dbFile = context.getDatabasePath(userId + "-dmv2.db");
-        if (!dbFile.exists()) return Collections.emptyList();
+        if (!dbFile.exists()) {
+            MessagesModel.submitLoadError("no_db");
+            return null;
+        }
         String path = dbFile.getAbsolutePath();
 
         DbHandle db = openDb(path);
-        if (db == null) return Collections.emptyList();
+        if (db == null) {
+            MessagesModel.submitLoadError("open_failed");
+            return null;
+        }
         try {
-            List<MessagesModel.Conversation> list = read(db, userId, context);
-            Log.i(TAG, "dm load engine=" + db.engine + " uid=" + userId + " convs=" + list.size());
+            List<MessagesModel.Conversation> list = read(db, userId, context, archived);
+            Log.i(TAG, "dm load engine=" + db.engine + " uid=" + userId
+                    + " archived=" + archived + " convs=" + list.size());
             return list;
+        } catch (Throwable t) {
+            Log.w(TAG, "dm load failed", t);
+            MessagesModel.submitLoadError("load_failed");
+            return null;
         } finally {
             closeQuietly(db);
         }
@@ -345,7 +369,7 @@ final class DmStore {
     }
 
     private static List<MessagesModel.Conversation> read(DbHandle db, String myId,
-                                                         Context context) {
+                                                         Context context, boolean archived) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         List<MessagesModel.Conversation> conversations = new ArrayList<>();
         Cursor cursor = null;
@@ -355,7 +379,8 @@ final class DmStore {
                     + "custom_avatar_url, last_received_message_at_msec, "
                     + "marked_unread_by_me, group_type"
                     + (hasTrusted ? ", trusted" : "")
-                    + " FROM dm_conversation WHERE deleted = 0 AND archived = 0"
+                    + " FROM dm_conversation WHERE deleted = 0 AND archived = "
+                    + (archived ? 1 : 0)
                     + " ORDER BY last_received_message_at_msec DESC LIMIT 200";
             cursor = db.rawQuery(sql, null);
             java.util.List<ConversationMeta> metas = new java.util.ArrayList<>();
@@ -399,6 +424,7 @@ final class DmStore {
 
                 MessagesModel.Conversation conv = new MessagesModel.Conversation();
                 conv.conversationId = conversationId;
+                conv.archived = archived;
                 conv.isRequest = (trustState == 2);
 
                 List<String> groupMemberIds = meta.memberIds;
@@ -453,11 +479,9 @@ final class DmStore {
                 }
 
                 loadEntries(db, conv, users, myId, prefs,
-                        lastRead, lastReceivedAt, markedUnread);
+                        lastRead, lastReceivedAt, markedUnread, true);
                 conversations.add(conv);
             }
-        } catch (Throwable t) {
-            Log.w(TAG, "dm conversation query failed", t);
         } finally {
             closeQuietly(cursor);
         }
@@ -465,18 +489,37 @@ final class DmStore {
     }
 
     private static boolean hasColumn(DbHandle db, String table, String column) {
+        if (db == null || table == null || column == null) return false;
+        return tableColumns(db, table).contains(column.toLowerCase(Locale.ROOT));
+    }
+
+    // Cached per table for process lifetime; only successful PRAGMA reads are cached.
+    private static java.util.Set<String> tableColumns(DbHandle db, String table) {
+        synchronized (COLUMN_CACHE) {
+            java.util.Set<String> cached = COLUMN_CACHE.get(table);
+            if (cached != null) return cached;
+        }
+        java.util.Set<String> columns = new java.util.HashSet<>();
         Cursor c = null;
+        boolean ok = false;
         try {
             c = db.rawQuery("PRAGMA table_info(" + table + ")", null);
             while (c.moveToNext()) {
                 String name = c.isNull(1) ? "" : c.getString(1);
-                if (column.equalsIgnoreCase(name)) return true;
+                if (!name.isEmpty()) columns.add(name.toLowerCase(Locale.ROOT));
             }
+            ok = true;
         } catch (Throwable ignored) {
         } finally {
             closeQuietly(c);
         }
-        return false;
+        if (!ok) return columns;
+        synchronized (COLUMN_CACHE) {
+            java.util.Set<String> existing = COLUMN_CACHE.get(table);
+            if (existing != null) return existing;
+            COLUMN_CACHE.put(table, columns);
+            return columns;
+        }
     }
 
     private static Map<String, UserInfo> loadUsersByIds(DbHandle db,
@@ -687,7 +730,8 @@ final class DmStore {
     private static void loadEntries(DbHandle db, MessagesModel.Conversation conv,
                                     Map<String, UserInfo> users,
                                     String myId, SharedPreferences prefs,
-                                    long lastRead, long lastReceivedAt, boolean markedUnread) {
+                                    long lastRead, long lastReceivedAt, boolean markedUnread,
+                                    boolean previewOnly) {
         Cursor cursor = null;
         try {
             boolean hasEventType = hasColumn(db, "dm_entry", "event_type");
@@ -699,7 +743,8 @@ final class DmStore {
                             + (hasEventType ? ", event_type" : ", ''")
                             + (hasBroadcastId ? ", broadcast_id" : ", ''")
                             + " FROM dm_entry WHERE conversation_id = ? AND deleted = 0 "
-                            + "ORDER BY timestamp DESC, sequence_number DESC LIMIT 200",
+                            + "ORDER BY timestamp DESC, sequence_number DESC LIMIT "
+                            + (previewOnly ? PREVIEW_SCAN_LIMIT : 200),
                     new String[]{conv.conversationId});
             long latestSeq = 0L;
             long lastReadSeq = Math.max(lastRead,
@@ -729,11 +774,32 @@ final class DmStore {
             }
             closeQuietly(cursor);
             cursor = null;
+            int previewRowIndex = -1;
+            if (previewOnly) {
+                for (int i = 0; i < rows.size(); i++) {
+                    Object[] candidate = rows.get(i);
+                    int kind = detectCallEntryKind((String) candidate[3],
+                            (String) candidate[12], (byte[]) candidate[11]);
+                    if (kind != MessagesModel.Message.ENTRY_MESSAGE
+                            || "message".equalsIgnoreCase((String) candidate[3])) {
+                        previewRowIndex = i;
+                        break;
+                    }
+                }
+            }
             java.util.List<String> entryIds = new java.util.ArrayList<>();
             java.util.List<Long> seqs = new java.util.ArrayList<>();
-            for (Object[] buffered : rows) {
-                entryIds.add((String) buffered[0]);
-                seqs.add((Long) buffered[1]);
+            if (previewOnly) {
+                if (previewRowIndex >= 0) {
+                    Object[] previewRow = rows.get(previewRowIndex);
+                    entryIds.add((String) previewRow[0]);
+                    seqs.add((Long) previewRow[1]);
+                }
+            } else {
+                for (Object[] buffered : rows) {
+                    entryIds.add((String) buffered[0]);
+                    seqs.add((Long) buffered[1]);
+                }
             }
             Map<String, String> localAttachments =
                     loadLocalAttachmentsByMessageIds(db, entryIds);
@@ -760,6 +826,10 @@ final class DmStore {
                 int callKind = detectCallEntryKind(entryType, eventType, contentsBlob);
                 if (callKind == MessagesModel.Message.ENTRY_MESSAGE
                         && !"message".equalsIgnoreCase(entryType)) {
+                    continue;
+                }
+                // Inbox keeps only the newest renderable preview; full history loads lazily.
+                if (previewOnly && ri != previewRowIndex) {
                     continue;
                 }
 
@@ -1862,11 +1932,18 @@ final class DmStore {
     }
 
     /**
-     * Archived conversations for the archived folder view. S3 iteration slice owns
-     * the real implementation (shared read path with an archived flag).
+     * Archived conversations for the archived folder view. Shares the inbox read
+     * path with the archived filter. Runs DB reads synchronously; call off the
+     * main thread. Returns empty on load failure after reporting via submitLoadError.
      */
     static List<MessagesModel.Conversation> loadArchivedConversations(Context context) {
-        return Collections.emptyList();
+        if (context == null) {
+            MessagesModel.submitLoadError("no_user");
+            return Collections.emptyList();
+        }
+        Context app = context.getApplicationContext();
+        List<MessagesModel.Conversation> result = load(app != null ? app : context, true);
+        return result != null ? result : Collections.emptyList();
     }
 
     /** Reads cached public keys and verified flag to compute X's exact 12x5 safety number. */

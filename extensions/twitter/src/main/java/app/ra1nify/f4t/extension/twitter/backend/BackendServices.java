@@ -28,6 +28,8 @@ public final class BackendServices {
         NOTIFICATIONS_SUPER_FOLLOWERS,
         USER_TWEETS,
         USER_MEDIA,
+        USER_PHOTOS,
+        USER_VIDEOS,
         USER_LIKES,
         USER_SUPER_FOLLOWERS,
         USER_REPLIES,
@@ -215,6 +217,24 @@ public final class BackendServices {
         /** Loads one Explore tab timeline (tweets + trend entries + cursor). */
         void fetchExploreTimeline(String timelineId, String cursor,
                                   BackendTypes.Callback<ExploreTypes.ExploreFeed> callback);
+
+        /** Loads an AI trend landing page by trend id (GetAiTrendById + post timeline). */
+        default void fetchAiTrend(String trendId,
+                                  BackendTypes.Callback<ExploreTypes.ExploreFeed> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Loads a topic landing page by topic/timeline id (GetTopicPage + timeline). */
+        default void fetchTopicPage(String timelineId,
+                                    BackendTypes.Callback<ExploreTypes.ExploreFeed> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
 
         void suggestTypeahead(String query, int count,
                               BackendTypes.Callback<List<BackendTypes.SearchSuggestion>> callback);
@@ -425,6 +445,10 @@ public final class BackendServices {
 
         interface ConversationsListener {
             void onConversationsChanged(List<MessagesModel.Conversation> conversations);
+
+            /** Load failure from the local store; reason is a short non-secret code. */
+            default void onLoadError(String reason) {
+            }
         }
 
         boolean isReady();
@@ -433,6 +457,11 @@ public final class BackendServices {
 
         /** Snapshot of currently loaded conversations (empty before first load). */
         List<MessagesModel.Conversation> getConversations();
+
+        /** Snapshot of archived conversations (empty before first load). */
+        default List<MessagesModel.Conversation> getArchivedConversations() {
+            return java.util.Collections.emptyList();
+        }
 
         void addConversationsListener(ConversationsListener listener);
 

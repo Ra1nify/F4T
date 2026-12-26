@@ -192,6 +192,7 @@ public final class MessagesModel {
             c.unread = src.unread;
             c.isRequest = src.isRequest;
             c.isGroup = src.isGroup;
+            c.archived = src.archived;
             c.messages.addAll(src.messages);
             copy.add(c);
         }

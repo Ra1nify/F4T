@@ -23,10 +23,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Runtime bridge into the host XChat (dmv2) ObjectGraph.
@@ -62,6 +66,7 @@ final class XChatBridge {
     private static final long LIVE_DEBOUNCE_MS = 220L;
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
+    private static final ExecutorService SUSPEND_POOL = Executors.newCachedThreadPool();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Map<String, String> CLASS_NAMES = new HashMap<>();
 
@@ -153,19 +158,25 @@ final class XChatBridge {
             @Override
             public void run() {
                 try {
+                    Class<?> syncCls = loadClass("syncController");
+                    if (syncCls == null) {
+                        Log.w(TAG, "XChat triggerSync: syncController type not registered");
+                        return;
+                    }
                     Object syncCtrl = getSingleton(graph, "syncController");
-                    if (syncCtrl == null) {
-                        Log.w(TAG, "XChat triggerSync: sync controller unavailable");
+                    if (!syncCls.isInstance(syncCtrl)) {
+                        Log.w(TAG, "XChat triggerSync: sync controller type mismatch");
                         return;
                     }
                     // Invoke only the two known sync entry points (hybrid pull + reconnect).
                     // Never blind-invoke every void method: a future close/clear/stop
-                    // method on this controller must not run here.
-                    Method[] methods = syncCtrl.getClass().getDeclaredMethods();
-                    int invoked = 0;
-                    for (Method m : methods) {
-                        if (invoked >= 2) break;
-                        if (Modifier.isStatic(m.getModifiers())) continue;
+                    // method on this controller must not run here. Prefer verified
+                    // host r30 names c/d on the registered type; fall back to first candidates.
+                    Method preferredC = null;
+                    Method preferredD = null;
+                    java.util.List<Method> fallbacks = new java.util.ArrayList<>();
+                    for (Method m : syncCls.getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
                         if (m.getParameterTypes().length != 0) continue;
                         if (m.getReturnType() != void.class) continue;
                         String methodName = m.getName().toLowerCase(java.util.Locale.ROOT);
@@ -176,19 +187,34 @@ final class XChatBridge {
                                 || methodName.contains("logout") || methodName.contains("delete")) {
                             continue;
                         }
+                        if ("c".equals(m.getName())) {
+                            if (preferredC == null) preferredC = m;
+                        } else if ("d".equals(m.getName())) {
+                            if (preferredD == null) preferredD = m;
+                        } else {
+                            fallbacks.add(m);
+                        }
+                    }
+                    java.util.List<Method> ordered = new java.util.ArrayList<>();
+                    if (preferredC != null) ordered.add(preferredC);
+                    if (preferredD != null) ordered.add(preferredD);
+                    ordered.addAll(fallbacks);
+                    int invoked = 0;
+                    for (Method m : ordered) {
+                        if (invoked >= 2) break;
                         m.setAccessible(true);
                         try {
                             m.invoke(syncCtrl);
                             invoked++;
                             Log.i(TAG, "XChat triggerSync invoked " + m.getName()
-                                    + " on " + syncCtrl.getClass().getName());
+                                    + " on " + syncCls.getName());
                         } catch (Throwable inner) {
                             Log.w(TAG, "XChat sync method " + m.getName() + " failed", inner);
                         }
                     }
                     if (invoked == 0) {
                         Log.w(TAG, "XChat triggerSync: no sync entry point invoked on "
-                                + syncCtrl.getClass().getName());
+                                + syncCls.getName());
                     }
                 } catch (Throwable t) {
                     Log.w(TAG, "XChat triggerSync failed", t);
@@ -603,24 +629,42 @@ final class XChatBridge {
                         return;
                     }
                     ClassLoader cl = graph.getClass().getClassLoader();
-                    final java.util.concurrent.CountDownLatch latch =
-                            new java.util.concurrent.CountDownLatch(1);
+                    final CountDownLatch latch = new CountDownLatch(1);
                     final Object[] box = new Object[1];
                     Object cont = newProxyContinuation(cl, latch, box);
                     ctor.setAccessible(true);
-                    Object lambda = ctor.newInstance(null, handler, convIdObj, seqObj,
+                    final Object lambda = ctor.newInstance(null, handler, convIdObj, seqObj,
                             emoji.trim(), cont);
-                    Method invokeSuspend = lambdaCls.getDeclaredMethod("invokeSuspend", Object.class);
-                    invokeSuspend.setAccessible(true);
+                    final Method invokeSuspendMethod = lambdaCls.getDeclaredMethod(
+                            "invokeSuspend", Object.class);
+                    invokeSuspendMethod.setAccessible(true);
                     Class<?> unitCls = Class.forName("kotlin.Unit", false, cl);
-                    Object unit = unitCls.getField("INSTANCE").get(null);
-                    Object ret = invokeSuspend.invoke(lambda, unit);
-                    if (isSuspended(ret)) {
-                        if (!latch.await(TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)) {
-                            throw new java.util.concurrent.TimeoutException(
-                                    "XChat removeReaction timed out");
+                    final Object unit = unitCls.getField("INSTANCE").get(null);
+                    Future<Object> future = SUSPEND_POOL.submit(new Callable<Object>() {
+                        @Override
+                        public Object call() throws Exception {
+                            Object ret = invokeSuspendMethod.invoke(lambda, unit);
+                            if (isSuspended(ret)) {
+                                if (!latch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
+                                    throw new TimeoutException(
+                                            "XChat removeReaction timed out");
+                                }
+                                ret = box[0];
+                            }
+                            return ret;
                         }
-                        ret = box[0];
+                    });
+                    Object ret;
+                    try {
+                        ret = future.get(TIMEOUT_SEC + 5L, TimeUnit.SECONDS);
+                    } catch (ExecutionException e) {
+                        Throwable cause = e.getCause();
+                        if (cause instanceof Exception) throw (Exception) cause;
+                        if (cause instanceof Error) throw (Error) cause;
+                        throw e;
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw e;
                     }
                     boolean ok = !isFailureResult(ret);
                     Log.i(TAG, "XChat removeReaction conv=" + conversationId
@@ -2077,7 +2121,8 @@ final class XChatBridge {
                 || "kotlin.coroutines.jvm.internal.ContinuationImpl".equals(name);
     }
 
-    private static Object invokeSuspend(Object target, Method method, Object[] args)
+    private static Object invokeSuspend(final Object target, final Method method,
+                                        final Object[] args)
             throws Exception {
         ClassLoader cl = target.getClass().getClassLoader();
         Class<?>[] pTypes = method.getParameterTypes();
@@ -2092,22 +2137,44 @@ final class XChatBridge {
                 : proxyCont;
         args[contIdx] = contArg;
 
-        Object ret = method.invoke(target, args);
-        if (isSuspended(ret)) {
-            if (!latch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
-                throw new java.util.concurrent.TimeoutException("XChat suspend call timed out");
+        // Run invoke+await on a dedicated cached pool, not a shared POOL send thread.
+        // Inner await owns TIMEOUT_SEC; outer get is a slightly longer guard so the
+        // inner timeout/failure surfaces first with its original exception type.
+        Future<Object> future = SUSPEND_POOL.submit(new Callable<Object>() {
+            @Override
+            public Object call() throws Exception {
+                Object ret = method.invoke(target, args);
+                if (isSuspended(ret)) {
+                    if (!latch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
+                        throw new TimeoutException("XChat suspend call timed out");
+                    }
+                    ret = box[0];
+                }
+                if (ret != null && "kotlin.Result$Failure".equals(ret.getClass().getName())) {
+                    Field excField = ret.getClass().getDeclaredField("exception");
+                    excField.setAccessible(true);
+                    Object exc = excField.get(ret);
+                    if (exc instanceof Exception) throw (Exception) exc;
+                    if (exc instanceof Throwable) throw new RuntimeException((Throwable) exc);
+                    throw new RuntimeException("XChat suspend call failed");
+                }
+                return ret;
             }
-            ret = box[0];
+        });
+        try {
+            return future.get(TIMEOUT_SEC + 5L, TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw e;
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw e;
         }
-        if (ret != null && "kotlin.Result$Failure".equals(ret.getClass().getName())) {
-            Field excField = ret.getClass().getDeclaredField("exception");
-            excField.setAccessible(true);
-            Object exc = excField.get(ret);
-            if (exc instanceof Exception) throw (Exception) exc;
-            if (exc instanceof Throwable) throw new RuntimeException((Throwable) exc);
-            throw new RuntimeException("XChat suspend call failed");
-        }
-        return ret;
     }
 
     private static Object newProxyContinuation(ClassLoader cl,
