@@ -1682,5 +1682,9 @@
   "articles.link_hint": "https://example.com",
   "articles.link_remove": "移除链接",
   "articles.link_edit_title": "编辑链接",
-  "articles.link_dialog_title": "添加链接"
+  "articles.link_dialog_title": "添加链接",
+  "bookmarks.add_to_folder": "加入书签文件夹",
+  "bookmarks.added_to_folder": "已加入文件夹",
+  "bookmarks.removed_from_folder": "已从文件夹移除",
+  "bookmarks.no_folders": "暂无书签文件夹"
 }

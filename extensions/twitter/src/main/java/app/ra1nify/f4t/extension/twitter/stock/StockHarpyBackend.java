@@ -374,6 +374,51 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
         }
 
         @Override
+        public void isHighlighted(final long tweetId,
+                                  final BackendTypes.Callback<Boolean> callback) {
+            if (tweetId <= 0L) {
+                StockHttpJsonEngine.postError(callback,
+                        BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN, "invalid tweetId"));
+                return;
+            }
+            final long uid = env.getActiveUserId();
+            StockHttpJsonEngine.runBackground(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        JSONObject vars = new JSONObject();
+                        vars.put("postId", String.valueOf(tweetId));
+                        StockHttpJsonEngine.HttpJsonResult res =
+                                StockHttpJsonEngine.executeGraphqlPostRead(
+                                        uid, "isPostHighlighted", vars);
+                        if (!res.ok || hasGraphqlErrors(res.json)) {
+                            StockHttpJsonEngine.postError(callback,
+                                    StockHttpJsonEngine.toBackendError(res));
+                            return;
+                        }
+                        boolean highlighted = false;
+                        JSONObject data = res.json != null ? res.json.optJSONObject("data") : null;
+                        JSONObject tweetResult = data != null
+                                ? data.optJSONObject("tweet_result") : null;
+                        JSONObject result = tweetResult != null
+                                ? tweetResult.optJSONObject("result") : null;
+                        JSONObject info = result != null
+                                ? result.optJSONObject("highlights_info") : null;
+                        if (info != null) {
+                            highlighted = info.optBoolean("highlighted", false);
+                        }
+                        StockHttpJsonEngine.postSuccess(callback, Boolean.valueOf(highlighted));
+                    } catch (Throwable t) {
+                        Log.w(TAG, "isHighlighted failed", t);
+                        StockHttpJsonEngine.postError(callback,
+                                BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN,
+                                        t.getMessage()));
+                    }
+                }
+            });
+        }
+
+        @Override
         public void clearAllBookmarks(final BackendTypes.Callback<Boolean> callback) {
             final long uid = env.getActiveUserId();
             StockHttpJsonEngine.runBackground(new Runnable() {

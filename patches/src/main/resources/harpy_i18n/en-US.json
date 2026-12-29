@@ -1682,5 +1682,9 @@
   "articles.link_hint": "https://example.com",
   "articles.link_remove": "remove link",
   "articles.link_edit_title": "edit link",
-  "articles.link_dialog_title": "add link"
+  "articles.link_dialog_title": "add link",
+  "bookmarks.add_to_folder": "add to folder",
+  "bookmarks.added_to_folder": "added to folder",
+  "bookmarks.removed_from_folder": "removed from folder",
+  "bookmarks.no_folders": "no bookmark folders"
 }

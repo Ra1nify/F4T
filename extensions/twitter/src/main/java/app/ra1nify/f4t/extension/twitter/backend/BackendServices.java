@@ -123,6 +123,14 @@ public final class BackendServices {
             }
         }
 
+        /** Checks whether a post is currently highlighted via IsPostHighlighted. */
+        default void isHighlighted(long tweetId, BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
         /** Removes every bookmark server-side via BookmarkAllDeleteMutation. */
         default void clearAllBookmarks(BackendTypes.Callback<Boolean> callback) {
             if (callback != null) {
