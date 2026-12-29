@@ -649,8 +649,23 @@ final class TweetActionsSheet {
                 });
     }
 
+    private static boolean hasText(String value) {
+        return value != null && !value.isEmpty();
+    }
+
     private void hidePostLocally() {
         FilterState.hideTweet(activity, model.tweetId);
+        // Best-effort negative feedback alongside instant local hide.
+        if (HarpyBackend.isReady() && HarpyBackend.get().tweets() != null
+                && (hasText(model.notInterestedFeedbackEncoded)
+                || hasText(model.notInterestedFeedbackUrl)
+                || hasText(model.notInterestedFeedbackMetadata))) {
+            HarpyBackend.get().tweets().submitNegativeFeedback(
+                    model.notInterestedFeedbackEncoded,
+                    model.notInterestedFeedbackUrl,
+                    model.notInterestedFeedbackMetadata,
+                    null);
+        }
         androideToast(HarpyI18n.t("action.not_interested_done",
                 "we'll show fewer posts like this"));
         if (listener != null) {
