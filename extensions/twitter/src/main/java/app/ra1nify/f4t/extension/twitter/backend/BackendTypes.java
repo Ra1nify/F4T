@@ -397,4 +397,18 @@ public final class BackendTypes {
         public ChatThemeItem() {
         }
     }
+
+    /** Link safety warning emitted for suspicious DM URLs. */
+    public static final class DmLinkWarning {
+        public static final String REASON_LISTED = "listed_domain";
+        public static final String REASON_UNRECOGNIZED = "unrecognized_host";
+        public static final String REASON_NEW_CONV = "new_conversation";
+        public final String reason;
+        public final String host;
+
+        public DmLinkWarning(String reason, String host) {
+            this.reason = reason != null ? reason : "";
+            this.host = host != null ? host : "";
+        }
+    }
 }

@@ -339,6 +339,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val bookmarkCollectionTimelineDesc = findUniqueQueryClass("BookmarkCollectionTimelineQuery", adapterTypes)
     val bookmarkCollectionTweetDeleteDesc = findUniqueQueryClass("BookmarkCollectionTweetDelete", adapterTypes)
     val sendUrtFeedbackDesc = findUniqueQueryClass("SendUrtFeedback", adapterTypes)
+    val dangerousLinkDomainsDesc = findUniqueQueryClass("GetDangerousLinkDomainsQuery", adapterTypes)
     val articleEntitiesSliceDesc = findUniqueQueryClass("ArticleEntitiesSlice", adapterTypes)
     val articleCreateDraftDesc = findUniqueQueryClass("ArticleEntityCreateDraft", adapterTypes)
     val articleByIdDesc = findUniqueQueryClass("ArticleEntityResultByRestId", adapterTypes)
@@ -484,6 +485,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "bookmarkCollectionTimeline=${descriptorToClassName(bookmarkCollectionTimelineDesc)}",
         "bookmarkCollectionTweetDelete=${descriptorToClassName(bookmarkCollectionTweetDeleteDesc)}",
         "sendUrtFeedback=${descriptorToClassName(sendUrtFeedbackDesc)}",
+        "dangerousLinkDomains=${descriptorToClassName(dangerousLinkDomainsDesc)}",
     ).joinToString("|")
 
     val specKeys = packedSpec.split('|').map { it.substringBefore('=') }
@@ -528,7 +530,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "aiTrendById", "topicPage", "profileAnalytics",
         "bookmarkCollections", "createBookmarkCollection", "updateBookmarkCollection",
         "deleteBookmarkCollection", "addToBookmarkCollection", "bookmarkCollectionTimeline",
-        "bookmarkCollectionTweetDelete", "sendUrtFeedback",
+        "bookmarkCollectionTweetDelete", "sendUrtFeedback", "dangerousLinkDomains",
     )
     if (specKeys.size != specKeys.toSet().size || specKeys.toSet() != expectedKeys.toSet()) {
         throw PatchException(
@@ -866,6 +868,116 @@ private fun installXChatHooks(): String {
         classDef.type.startsWith("Lcom/x/dm/api/model/") &&
             classDef.methods.any { it.hasStrings("Custom(pin=") }
     }
+    val userMetadataSyncJobDesc = findUniqueTypeClass("xchatUserMetadataSyncJob") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/job/") &&
+            classDef.methods.any { it.hasStrings("xchat_partial_user_metadata_writes_enabled") }
+    }
+    val nicknameHandlerDesc = findUniqueTypeClass("xchatNicknameHandler") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/handler/") &&
+            classDef.fields.any { it.type == userMetadataSyncJobDesc } &&
+            classDef.methods.any { m ->
+                m.parameterTypes.size == 4 &&
+                    m.parameterTypes[1] == "Ljava/lang/String;" &&
+                    m.parameterTypes[2] == "Ljava/lang/String;" &&
+                    isContinuationType(m.parameterTypes[3])
+            }
+    }
+    val pinConvHandlerDesc = findUniqueTypeClass("xchatPinConvHandler") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/handler/") &&
+            classDef.type != safetyNumberHandlerDesc &&
+            classDef.type != nicknameHandlerDesc &&
+            classDef.fields.any { it.type == userMetadataSyncJobDesc } &&
+            classDef.fields.count { !AccessFlags.STATIC.isSet(it.accessFlags) } == 3
+    }
+    val editMessageLambdaDesc = findUniqueTypeClass("xchatEditMessageLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/handler/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { method ->
+                method.implementation?.instructions?.any { insn ->
+                    insn is ReferenceInstruction &&
+                        (insn.reference as? MethodReference)?.let { ref ->
+                            ref.definingClass == "Lcom/x/dmv2/thriftjava/MessageEdit;" &&
+                                ref.name == "<init>"
+                        } == true
+                } == true
+            }
+    }
+    val editMessageLambdaClass = mutableClassDefByOrNull(editMessageLambdaDesc)
+        ?: throw PatchException("EditMessageLambda $editMessageLambdaDesc vanished during scan")
+    val editMessageCtor = editMessageLambdaClass.methods.singleOrNull { method ->
+        method.name == "<init>" &&
+            method.parameterTypes.size == 5 &&
+            method.parameterTypes[0] == "Ljava/lang/String;" &&
+            method.parameterTypes[1].startsWith("Lcom/x/dms/handler/") &&
+            method.parameterTypes[2] == seqIdDesc &&
+            method.parameterTypes[3].startsWith("Lcom/x/models/dm/") &&
+            isContinuationType(method.parameterTypes[4])
+    } ?: throw PatchException("expected 5-arg ctor on $editMessageLambdaDesc")
+    val messageEditHandlerDesc = editMessageCtor.parameterTypes[1].toString()
+
+    val createGroupLambdaDesc = findUniqueTypeClass("xchatCreateGroupLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("create_group_mutation") }
+    }
+    val createGroupLambdaClass = mutableClassDefByOrNull(createGroupLambdaDesc)
+        ?: throw PatchException("CreateGroupLambda $createGroupLambdaDesc vanished during scan")
+    val createGroupCtor = createGroupLambdaClass.methods.singleOrNull { method ->
+        method.name == "<init>" &&
+            method.parameterTypes.size == 11 &&
+            method.parameterTypes[2] == "Ljava/lang/String;" &&
+            method.parameterTypes[3].startsWith("Lcom/x/dm/api/") &&
+            method.parameterTypes[4].startsWith("Lcom/x/dms/") &&
+            isContinuationType(method.parameterTypes[10])
+    } ?: throw PatchException("expected 11-arg ctor on $createGroupLambdaDesc")
+    val groupTypeEnumDesc = createGroupCtor.parameterTypes[3].toString()
+    val groupManagerDesc = createGroupCtor.parameterTypes[4].toString()
+
+    val addMembersLambdaDesc = findUniqueTypeClass("xchatAddMembersLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("add_group_members_called") }
+    }
+    val addMembersLambdaClass = mutableClassDefByOrNull(addMembersLambdaDesc)
+        ?: throw PatchException("AddMembersLambda $addMembersLambdaDesc vanished during scan")
+    val addMembersCtor = addMembersLambdaClass.methods.singleOrNull { method ->
+        method.name == "<init>" &&
+            method.parameterTypes.size == 5 &&
+            method.parameterTypes[0] == groupManagerDesc &&
+            method.parameterTypes[1].startsWith("Lcom/x/dm/api/") &&
+            method.parameterTypes[2].startsWith("Lcom/x/models/dm/") &&
+            method.parameterTypes[3] == "Ljava/util/Set;" &&
+            isContinuationType(method.parameterTypes[4])
+    } ?: throw PatchException("expected 5-arg ctor on $addMembersLambdaDesc")
+    val addMembersReasonEnumDesc = addMembersCtor.parameterTypes[1].toString()
+
+    val removeMembersLambdaDesc = findUniqueTypeClass("xchatRemoveMembersLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("remove_from_group_failed") }
+    }
+    val groupTitleChangeDesc = findUniqueTypeClass("xchatGroupTitleChange") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            classDef.methods.any { it.hasStrings("NewTitle(title=") }
+    }
+    val groupDescChangeDesc = findUniqueTypeClass("xchatGroupDescChange") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            classDef.methods.any { it.hasStrings("NewDescription(description=") }
+    }
+    val groupTitleIfaceDesc = mutableClassDefByOrNull(groupTitleChangeDesc)?.interfaces?.singleOrNull()
+        ?: throw PatchException("expected single interface on $groupTitleChangeDesc")
+    val groupDescIfaceDesc = mutableClassDefByOrNull(groupDescChangeDesc)?.interfaces?.singleOrNull()
+        ?: throw PatchException("expected single interface on $groupDescChangeDesc")
+    val groupTitleRemovedDesc = findUniqueTypeClass("xchatGroupTitleRemoved") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            groupTitleIfaceDesc in classDef.interfaces &&
+            classDef.methods.any { it.hasStrings("Removed") }
+    }
+    val groupDescRemovedDesc = findUniqueTypeClass("xchatGroupDescRemoved") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            groupDescIfaceDesc in classDef.interfaces &&
+            classDef.methods.any { it.hasStrings("Removed") }
+    }
 
     val spec = listOf(
         "sendHandler=${descriptorToClassName(sendHandlerDesc)}",
@@ -903,6 +1015,22 @@ private fun installXChatHooks(): String {
         "seqIdClass=${descriptorToClassName(seqIdDesc)}",
         "replyMessageItem=${descriptorToClassName(replyMessageItemDesc)}",
         "passcodeCustomType=${descriptorToClassName(passcodeCustomTypeDesc)}",
+        "userMetadataSyncJob=${descriptorToClassName(userMetadataSyncJobDesc)}",
+        "userMetadataSyncType=${descriptorToClassName(syncKindEnumDesc)}",
+        "nicknameHandler=${descriptorToClassName(nicknameHandlerDesc)}",
+        "pinConvHandler=${descriptorToClassName(pinConvHandlerDesc)}",
+        "editMessageLambda=${descriptorToClassName(editMessageLambdaDesc)}",
+        "messageEditHandler=${descriptorToClassName(messageEditHandlerDesc)}",
+        "createGroupLambda=${descriptorToClassName(createGroupLambdaDesc)}",
+        "groupManager=${descriptorToClassName(groupManagerDesc)}",
+        "groupTypeEnum=${descriptorToClassName(groupTypeEnumDesc)}",
+        "addMembersLambda=${descriptorToClassName(addMembersLambdaDesc)}",
+        "addMembersReasonEnum=${descriptorToClassName(addMembersReasonEnumDesc)}",
+        "removeMembersLambda=${descriptorToClassName(removeMembersLambdaDesc)}",
+        "groupTitleChange=${descriptorToClassName(groupTitleChangeDesc)}",
+        "groupDescChange=${descriptorToClassName(groupDescChangeDesc)}",
+        "groupTitleRemoved=${descriptorToClassName(groupTitleRemovedDesc)}",
+        "groupDescRemoved=${descriptorToClassName(groupDescRemovedDesc)}",
     ).joinToString("|")
     println("[twitter] XChat types resolved (${spec.split('|').size} entries)")
     return spec

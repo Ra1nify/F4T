@@ -733,5 +733,96 @@ public final class BackendServices {
                         BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
             }
         }
+
+        /** Searches decrypted message text inside a single conversation. */
+        default void searchMessages(android.content.Context context, String conversationId,
+                                    String query, int limit,
+                                    BackendTypes.Callback<List<MessagesModel.Message>> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Checks whether a DM link should display a safety warning; returns null if safe. */
+        default BackendTypes.DmLinkWarning checkLinkSafety(
+                android.content.Context context, String conversationId,
+                boolean isRequest, long earliestConvTimestampMs, String url) {
+            return null;
+        }
+
+        /** Pins or unpins a conversation in the inbox. */
+        default void setConversationPinned(String conversationId, boolean pinned,
+                                           BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Sets or updates a nickname for a DM peer. */
+        default void setUserNickname(String peerUserId, String newNickname,
+                                     String originalNickname,
+                                     BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches the nickname for a DM peer (empty string when unset). */
+        default void getUserNickname(String peerUserId,
+                                     BackendTypes.Callback<String> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Edits a previously sent E2EE message on the server (XChat handler.q0). */
+        default void editMessage(String conversationId, long sequenceNumber, String newText,
+                                 BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Creates a new E2EE group conversation and returns its conversationId. */
+        default void createGroup(String name, List<String> memberUserIds,
+                                 BackendTypes.Callback<String> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Adds members to an E2EE group conversation (XChat r6). */
+        default void addGroupMembers(String conversationId, List<String> memberUserIds,
+                                     BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Removes members from an E2EE group conversation (XChat x7). */
+        default void removeGroupMembers(String conversationId, List<String> memberUserIds,
+                                        BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Updates group title and/or description (pass null to leave unchanged). */
+        default void updateGroupInfo(String conversationId, String newTitle,
+                                     String newDescription,
+                                     BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
     }
 }

@@ -9,6 +9,8 @@ import android.database.sqlite.SQLiteDatabase;
 import android.net.Uri;
 import android.util.Log;
 
+import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
+
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +36,26 @@ final class DmStore {
     private static final int PREVIEW_SCAN_LIMIT = 20;
 
     private static final Map<String, java.util.Set<String>> COLUMN_CACHE = new HashMap<>();
+    private static final long DANGEROUS_DOMAINS_TTL_MS = 5L * 60L * 1000L;
+    private static final int EARLIEST_TS_CACHE_MAX = 256;
+    private static final java.util.regex.Pattern FROM_PREFIX_PATTERN =
+            java.util.regex.Pattern.compile("^from:@?([^\\s]+)(?:\\s+(.*))?$",
+                    java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+
+    private static final Object DANGEROUS_DOMAINS_LOCK = new Object();
+    private static final java.util.Set<String> EXTRA_DANGEROUS_DOMAINS =
+            new java.util.HashSet<>();
+    private static String dangerousDomainsUid = "";
+    private static long dangerousDomainsLoadedAtMs;
+    private static java.util.Set<String> dangerousDomainsSnapshot = Collections.emptySet();
+
+    private static final Map<String, Long> EARLIEST_TS_CACHE =
+            new LinkedHashMap<String, Long>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Long> eldest) {
+                    return size() > EARLIEST_TS_CACHE_MAX;
+                }
+            };
 
     private static boolean loading;
     private static boolean pendingReload;
@@ -2021,6 +2043,312 @@ final class DmStore {
             closeQuietly(db);
         }
         return result;
+    }
+
+    /**
+     * Searches decrypted message text inside one conversation on a background thread.
+     * Supports an optional leading {@code from:@?handle} filter resolved against dm_user.
+     */
+    static void searchMessagesInConversation(
+            final Context context, final String conversationId,
+            final String query, final int limit,
+            final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                    List<MessagesModel.Message>> callback) {
+        if (callback == null) return;
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        final String trimmed = query != null ? query.trim() : "";
+        if (context == null || conversationId == null || conversationId.isEmpty()
+                || trimmed.isEmpty()) {
+            main.post(new Runnable() {
+                @Override
+                public void run() {
+                    callback.onSuccess(Collections.<MessagesModel.Message>emptyList());
+                }
+            });
+            return;
+        }
+        final Context app = context.getApplicationContext() != null
+                ? context.getApplicationContext() : context;
+        Thread worker = new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<MessagesModel.Message> result = new ArrayList<>();
+                String error = null;
+                DbHandle db = null;
+                try {
+                    String userId = resolveUserId(app);
+                    if (userId == null || userId.isEmpty()) {
+                        throw new IllegalStateException("missing user");
+                    }
+                    File dbFile = app.getDatabasePath(userId + "-dmv2.db");
+                    if (!dbFile.exists()) {
+                        throw new IllegalStateException("dm db missing");
+                    }
+                    db = openDb(dbFile.getAbsolutePath());
+                    if (db == null) {
+                        throw new IllegalStateException("dm db open failed");
+                    }
+
+                    String fromHandle = null;
+                    String term = trimmed;
+                    java.util.regex.Matcher m = FROM_PREFIX_PATTERN.matcher(trimmed);
+                    if (m.matches()) {
+                        fromHandle = m.group(1);
+                        String rest = m.group(2);
+                        term = rest != null ? rest.trim() : "";
+                    }
+
+                    String filterSenderId = null;
+                    if (fromHandle != null && !fromHandle.isEmpty()) {
+                        if (hasColumn(db, "dm_user", "screen_name")) {
+                            Cursor uc = null;
+                            try {
+                                uc = db.rawQuery(
+                                        "SELECT id FROM dm_user "
+                                                + "WHERE LOWER(screen_name) = ? LIMIT 1",
+                                        new String[]{fromHandle.toLowerCase(Locale.ROOT)});
+                                if (uc.moveToFirst() && !uc.isNull(0)) {
+                                    filterSenderId = String.valueOf(uc.getLong(0));
+                                }
+                            } finally {
+                                closeQuietly(uc);
+                            }
+                        }
+                        if (filterSenderId == null) {
+                            // Unmatched from: filter returns no messages rather than broadening.
+                            postSearchSuccess(main, callback, result);
+                            return;
+                        }
+                    }
+
+                    int capped = Math.max(1, Math.min(100, limit));
+                    String likePattern = term.isEmpty()
+                            ? "%"
+                            : ("%" + escapeLikePattern(term) + "%");
+                    String sql = "SELECT entry_id, sequence_number, timestamp, plain_text, "
+                            + "sender_id, sender_is_owner FROM dm_entry "
+                            + "WHERE conversation_id = ? AND deleted = 0 "
+                            + "AND plain_text IS NOT NULL AND plain_text LIKE ? ESCAPE '\\' "
+                            + (filterSenderId != null ? "AND sender_id = ? " : "")
+                            + "ORDER BY sequence_number DESC LIMIT " + capped;
+                    String[] args = filterSenderId != null
+                            ? new String[]{conversationId, likePattern, filterSenderId}
+                            : new String[]{conversationId, likePattern};
+
+                    List<Object[]> rows = new ArrayList<>();
+                    java.util.Set<String> senderIds = new java.util.HashSet<>();
+                    Cursor c = null;
+                    try {
+                        c = db.rawQuery(sql, args);
+                        while (c.moveToNext()) {
+                            long senderId = c.isNull(4) ? 0L : c.getLong(4);
+                            rows.add(new Object[]{
+                                    c.isNull(0) ? "" : c.getString(0),
+                                    c.isNull(1) ? 0L : c.getLong(1),
+                                    c.isNull(2) ? 0L : c.getLong(2),
+                                    c.isNull(3) ? "" : c.getString(3),
+                                    senderId,
+                                    !c.isNull(5) && c.getInt(5) != 0
+                            });
+                            if (senderId != 0L) senderIds.add(String.valueOf(senderId));
+                        }
+                    } finally {
+                        closeQuietly(c);
+                    }
+
+                    Map<String, UserInfo> users = loadUsersByIds(db, senderIds);
+                    for (Object[] row : rows) {
+                        MessagesModel.Message msg = new MessagesModel.Message();
+                        msg.id = (String) row[0];
+                        msg.sequenceNumber = (Long) row[1];
+                        msg.timestampMs = (Long) row[2];
+                        msg.text = ((String) row[3]).trim();
+                        long senderId = (Long) row[4];
+                        boolean senderIsOwner = (Boolean) row[5];
+                        msg.senderId = senderId;
+                        msg.outgoing = senderIsOwner || String.valueOf(senderId).equals(userId);
+                        UserInfo sender = users.get(String.valueOf(senderId));
+                        if (sender != null) {
+                            msg.senderName = sender.name;
+                            msg.senderHandle = sender.screenName;
+                        }
+                        result.add(msg);
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "dm search failed", t);
+                    error = t.getMessage();
+                } finally {
+                    closeQuietly(db);
+                }
+                if (error != null) {
+                    final String err = error;
+                    main.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            callback.onError(
+                                    BackendTypes.Error.of(
+                                            BackendTypes.ErrorKind.UNKNOWN,
+                                            err));
+                        }
+                    });
+                } else {
+                    postSearchSuccess(main, callback, result);
+                }
+            }
+        }, "f4t-dm-search");
+        worker.start();
+    }
+
+    private static void postSearchSuccess(
+            android.os.Handler main,
+            final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                    List<MessagesModel.Message>> callback,
+            final List<MessagesModel.Message> result) {
+        main.post(new Runnable() {
+            @Override
+            public void run() {
+                callback.onSuccess(result);
+            }
+        });
+    }
+
+    private static String escapeLikePattern(String raw) {
+        StringBuilder sb = new StringBuilder(raw.length() + 8);
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '\\' || c == '%' || c == '_') {
+                sb.append('\\');
+            }
+            sb.append(c);
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Returns lowercased dangerous link domains cached for 5 minutes per active uid,
+     * unioned with any domains merged from GraphQL refreshes.
+     */
+    static java.util.Set<String> readDangerousLinkDomains(Context context) {
+        String uid = context != null ? resolveUserId(context) : "";
+        if (uid == null) uid = "";
+        long now = System.currentTimeMillis();
+        synchronized (DANGEROUS_DOMAINS_LOCK) {
+            if (uid.equals(dangerousDomainsUid)
+                    && dangerousDomainsLoadedAtMs > 0L
+                    && (now - dangerousDomainsLoadedAtMs) < DANGEROUS_DOMAINS_TTL_MS) {
+                return dangerousDomainsSnapshot;
+            }
+        }
+
+        java.util.Set<String> merged = new java.util.HashSet<>();
+        if (context != null && !uid.isEmpty()) {
+            DbHandle db = null;
+            Cursor c = null;
+            try {
+                db = openDbForUser(context, uid);
+                if (db != null && hasTable(db, "dm_dangerous_link_domains")
+                        && hasColumn(db, "dm_dangerous_link_domains", "domains")) {
+                    c = db.rawQuery("SELECT domains FROM dm_dangerous_link_domains", null);
+                    while (c.moveToNext()) {
+                        if (c.isNull(0)) continue;
+                        String raw = c.getString(0);
+                        if (raw == null || raw.isEmpty()) continue;
+                        String[] lines = raw.split("\\r?\\n");
+                        for (String line : lines) {
+                            String norm = normalizeDomainEntry(line);
+                            if (!norm.isEmpty()) merged.add(norm);
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "readDangerousLinkDomains failed", t);
+            } finally {
+                closeQuietly(c);
+                closeQuietly(db);
+            }
+        }
+
+        synchronized (DANGEROUS_DOMAINS_LOCK) {
+            merged.addAll(EXTRA_DANGEROUS_DOMAINS);
+            java.util.Set<String> snapshot = merged.isEmpty()
+                    ? Collections.<String>emptySet()
+                    : Collections.unmodifiableSet(merged);
+            dangerousDomainsUid = uid;
+            dangerousDomainsLoadedAtMs = now;
+            dangerousDomainsSnapshot = snapshot;
+            return snapshot;
+        }
+    }
+
+    /** Merges domains fetched via GraphQL into the in-memory dangerous-domain cache. */
+    static void updateDangerousLinkDomains(java.util.Set<String> domains) {
+        if (domains == null || domains.isEmpty()) return;
+        synchronized (DANGEROUS_DOMAINS_LOCK) {
+            boolean changed = false;
+            for (String d : domains) {
+                String norm = normalizeDomainEntry(d);
+                if (!norm.isEmpty() && EXTRA_DANGEROUS_DOMAINS.add(norm)) {
+                    changed = true;
+                }
+            }
+            if (changed && !dangerousDomainsSnapshot.isEmpty()) {
+                java.util.Set<String> rebuilt = new java.util.HashSet<>(dangerousDomainsSnapshot);
+                rebuilt.addAll(EXTRA_DANGEROUS_DOMAINS);
+                dangerousDomainsSnapshot = Collections.unmodifiableSet(rebuilt);
+            } else if (changed) {
+                dangerousDomainsSnapshot = Collections.unmodifiableSet(
+                        new java.util.HashSet<>(EXTRA_DANGEROUS_DOMAINS));
+            }
+        }
+    }
+
+    private static String normalizeDomainEntry(String raw) {
+        if (raw == null) return "";
+        String s = raw.trim().toLowerCase(Locale.ROOT);
+        while (s.startsWith(".")) {
+            s = s.substring(1);
+        }
+        while (s.endsWith(".")) {
+            s = s.substring(0, s.length() - 1);
+        }
+        return s;
+    }
+
+    /** Returns the earliest non-deleted message timestamp (ms) in a conversation, or 0 if unknown. */
+    static long readEarliestConversationTimestampMs(Context context, String conversationId) {
+        if (context == null || conversationId == null || conversationId.isEmpty()) return 0L;
+        String uid = resolveUserId(context);
+        if (uid == null || uid.isEmpty()) return 0L;
+        String cacheKey = uid + "#" + conversationId;
+        synchronized (EARLIEST_TS_CACHE) {
+            Long cached = EARLIEST_TS_CACHE.get(cacheKey);
+            if (cached != null) return cached.longValue();
+        }
+        long earliest = 0L;
+        DbHandle db = null;
+        Cursor c = null;
+        try {
+            db = openDbForUser(context, uid);
+            if (db == null) return 0L;
+            c = db.rawQuery(
+                    "SELECT MIN(timestamp) FROM dm_entry "
+                            + "WHERE conversation_id = ? AND deleted = 0 AND timestamp > 0",
+                    new String[]{conversationId});
+            if (c.moveToFirst() && !c.isNull(0)) {
+                earliest = c.getLong(0);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "readEarliestConversationTimestampMs failed", t);
+        } finally {
+            closeQuietly(c);
+            closeQuietly(db);
+        }
+        if (earliest > 0L) {
+            synchronized (EARLIEST_TS_CACHE) {
+                EARLIEST_TS_CACHE.put(cacheKey, Long.valueOf(earliest));
+            }
+        }
+        return earliest;
     }
 
     private static long parseLongSafe(String raw) {

@@ -236,6 +236,12 @@ final class DmLocalPrefs {
                 text != null ? text : "").apply();
     }
 
+    static void clearEditedText(Context ctx, String convId, String msgId) {
+        if (ctx == null || !validId(convId) || !validId(msgId)) return;
+        prefs(ctx).edit().remove(scopedKey(ctx, KEY_EDITED_MSG_PREFIX + convId + "_" + msgId))
+                .apply();
+    }
+
     // ---- Chat theme & vanishing mode ----
 
     static int getChatThemeIndex(Context ctx, String convId) {
