@@ -30,6 +30,12 @@ final class NotificationModel {
                     Pattern.DOTALL);
     private static final Pattern URL_PATTERN =
             Pattern.compile("ExternalUrl\\(url=([^),]+)");
+    private static final Pattern ANY_URL_PATTERN =
+            Pattern.compile("https?://[^,\\)\\]\\s\"']+");
+    private static final Pattern EPOCH_SECONDS_PATTERN =
+            Pattern.compile("epochSeconds=(\\d+)");
+    private static final Pattern EPOCH_MS_PATTERN =
+            Pattern.compile("epochMilliseconds=(\\d+)");
 
     static NotificationModel fromItem(Object item) {
         if (item == null) return null;
@@ -200,7 +206,7 @@ final class NotificationModel {
             model.url = simpleField(holder, "url=");
             if (model.url.isEmpty()) model.url = simpleField(holder, "expanded_url=");
             if (model.url.isEmpty()) {
-                Matcher m = Pattern.compile("https?://[^,\\)\\]\\s\"']+").matcher(holder);
+                Matcher m = ANY_URL_PATTERN.matcher(holder);
                 if (m.find()) model.url = cleanUrl(m.group());
             }
         }
@@ -324,14 +330,14 @@ final class NotificationModel {
         }
         if (value.isEmpty() || "null".equals(value)) return 0L;
         if (value.startsWith("Instant(")) {
-            Matcher sec = Pattern.compile("epochSeconds=(\\d+)").matcher(value);
+            Matcher sec = EPOCH_SECONDS_PATTERN.matcher(value);
             if (sec.find()) {
                 try {
                     return Long.parseLong(sec.group(1)) * 1000L;
                 } catch (NumberFormatException ignored) {
                 }
             }
-            Matcher ms = Pattern.compile("epochMilliseconds=(\\d+)").matcher(value);
+            Matcher ms = EPOCH_MS_PATTERN.matcher(value);
             if (ms.find()) {
                 try {
                     return Long.parseLong(ms.group(1));

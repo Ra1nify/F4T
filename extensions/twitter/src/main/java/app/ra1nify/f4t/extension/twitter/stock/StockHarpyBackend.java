@@ -174,6 +174,10 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
                                 opKey = "userProfileVideos";
                                 vars.put("rest_id", targetId);
                                 break;
+                            case USER_LIVE:
+                                opKey = "userProfileLive";
+                                vars.put("rest_id", targetId);
+                                break;
                             case USER_LIKES:
                                 opKey = "userFavorites";
                                 vars.put("rest_id", targetId);
@@ -371,6 +375,14 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
             runTweetMutationChecked(highlighted ? "postHighlightsAdd" : "postHighlightsDelete",
                     tweetId, highlighted ? "tweet_highlights_put" : "tweet_highlights_delete",
                     callback);
+        }
+
+        @Override
+        public void setDisliked(long tweetId, boolean disliked,
+                                BackendTypes.Callback<Boolean> callback) {
+            // DislikePost/UndoDislikePost: data.create_downvote|delete_downvote { success }
+            runTweetMutationChecked(disliked ? "dislikePost" : "undoDislikePost", tweetId,
+                    disliked ? "create_downvote" : "delete_downvote", callback);
         }
 
         @Override
@@ -1313,6 +1325,38 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
                 final String timelineId,
                 final BackendTypes.Callback<app.ra1nify.f4t.extension.twitter.backend.ExploreTypes.ExploreFeed> callback) {
             StockExploreService.fetchTopicPage(env, timelineId, callback);
+        }
+
+        @Override
+        public void fetchSportsLeagues(
+                final BackendTypes.Callback<java.util.List<app.ra1nify.f4t.extension.twitter.backend.ExploreTypes.SportsLeagueItem>> callback) {
+            StockExploreService.fetchSportsLeagues(env, callback);
+        }
+
+        @Override
+        public void fetchNotificationDetailTimeline(
+                final String notificationId, final String cursor,
+                final BackendTypes.Callback<app.ra1nify.f4t.extension.twitter.backend.ExploreTypes.ExploreFeed> callback) {
+            StockExploreService.fetchNotificationDetailTimeline(env, notificationId, cursor, callback);
+        }
+
+        @Override
+        public void fetchPinnableTimelines(
+                final BackendTypes.Callback<java.util.List<BackendTypes.PinnedTimelineItem>> callback) {
+            StockExploreService.fetchPinnableTimelines(env, callback);
+        }
+
+        @Override
+        public void fetchPinnedTimelines(
+                final BackendTypes.Callback<java.util.List<BackendTypes.PinnedTimelineItem>> callback) {
+            StockExploreService.fetchPinnedTimelines(env, callback);
+        }
+
+        @Override
+        public void updatePinnedTimelines(
+                final java.util.List<BackendTypes.PinnedTimelineItem> items,
+                final BackendTypes.Callback<Boolean> callback) {
+            StockExploreService.updatePinnedTimelines(env, items, callback);
         }
 
         private JSONObject buildSearchVars(String query, BackendServices.SearchProduct product, String cursor) {

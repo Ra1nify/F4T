@@ -308,6 +308,10 @@ public final class TwitterJsonParser {
             model.retweeted = legacy.optBoolean("retweeted", false);
             model.bookmarked = legacy.optBoolean("bookmarked", false);
         }
+        JSONObject downvotePersp = t.optJSONObject("downvote_perspective");
+        if (downvotePersp != null) {
+            model.downvoted = downvotePersp.optBoolean("is_downvoted", false);
+        }
         model.sensitive = legacy != null && legacy.optBoolean("possibly_sensitive", false);
 
         // Media entities (ApiImage / ApiVideo / ApiGif)

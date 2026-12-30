@@ -812,6 +812,12 @@ public final class StockHttpJsonEngine {
             }
             in = (InputStream) respBody.getClass().getMethod("byteStream").invoke(respBody);
             long written = streamToFileAtomic(in, tmp, dest);
+            long expected = parseContentLength(response);
+            if (expected > 0L && written != expected) {
+                deleteQuietly(dest);
+                return new BackendTypes.BinaryDownloadResult(0, ct, written,
+                        "truncated download");
+            }
             return new BackendTypes.BinaryDownloadResult(code, ct, written, null);
         } catch (Throwable t) {
             deleteQuietly(tmp);
@@ -937,6 +943,12 @@ public final class StockHttpJsonEngine {
             }
             in = conn.getInputStream();
             long written = streamToFileAtomic(in, tmp, dest);
+            long expected = conn.getContentLengthLong();
+            if (expected > 0L && written != expected) {
+                deleteQuietly(dest);
+                return new BackendTypes.BinaryDownloadResult(0, ct, written,
+                        "truncated download");
+            }
             return new BackendTypes.BinaryDownloadResult(code, ct, written, null);
         } catch (Throwable t) {
             deleteQuietly(tmp);
@@ -951,6 +963,17 @@ public final class StockHttpJsonEngine {
         File parent = dest.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         return File.createTempFile(dest.getName() + ".", ".tmp", parent);
+    }
+
+    private static long parseContentLength(Object response) {
+        try {
+            Object h = response.getClass().getMethod("header", String.class)
+                    .invoke(response, "Content-Length");
+            if (h == null) return 0L;
+            return Long.parseLong(String.valueOf(h).trim());
+        } catch (Throwable ignored) {
+            return 0L;
+        }
     }
 
     private static long streamToFileAtomic(InputStream in, File tmp, File dest) throws Exception {

@@ -638,6 +638,9 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
                     host.openNotificationUrl(notif.url);
                 } else if (targetTweet != null) {
                     host.openTweetDetail(targetTweet);
+                } else if (host != null && notif.notificationId != null
+                        && !notif.notificationId.isEmpty()) {
+                    host.openNotificationDetail(notif);
                 }
             }
         });

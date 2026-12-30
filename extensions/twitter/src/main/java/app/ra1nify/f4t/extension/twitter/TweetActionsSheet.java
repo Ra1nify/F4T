@@ -142,6 +142,18 @@ final class TweetActionsSheet {
         final boolean isOwnTweet = currentUser != null
                 && model.authorHandle != null && !model.authorHandle.isEmpty()
                 && model.authorHandle.equalsIgnoreCase(currentUser.screenName);
+        if (!isOwnTweet && model.tweetId > 0) {
+            panel.addView(buildItem(HarpyIcons.Icon.EYE_SLASH,
+                    model.downvoted
+                            ? HarpyI18n.t("action.undislike", "remove dislike")
+                            : HarpyI18n.t("action.dislike", "dislike"),
+                    true, new RowAction() {
+                        @Override
+                        public void run() {
+                            toggleDisliked();
+                        }
+                    }));
+        }
         if (isOwnTweet && model.tweetId > 0) {
             panel.addView(buildItem(HarpyIcons.Icon.PIN,
                     model.pinned
@@ -605,6 +617,42 @@ final class TweetActionsSheet {
                                     model.pinned = next;
                                     androideToast(HarpyI18n.t(next ? "action.pinned" : "action.unpinned",
                                             next ? "pinned to profile" : "removed from profile"));
+                                } else {
+                                    androideToast(HarpyI18n.t("action.failed", "action failed"));
+                                }
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(BackendTypes.Error err) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                                    androideToast(HarpyI18n.t("action.failed", "action failed"));
+                                }
+                            }
+                        });
+                    }
+                });
+    }
+
+    private void toggleDisliked() {
+        final boolean next = !model.downvoted;
+        HarpyBackend.get().tweets().setDisliked(model.tweetId, next,
+                new BackendTypes.Callback<Boolean>() {
+                    @Override
+                    public void onSuccess(final Boolean ok) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (activity.isFinishing() || activity.isDestroyed()) return;
+                                if (Boolean.TRUE.equals(ok)) {
+                                    model.downvoted = next;
+                                    androideToast(HarpyI18n.t(
+                                            next ? "action.disliked" : "action.undisliked",
+                                            next ? "disliked" : "dislike removed"));
                                 } else {
                                     androideToast(HarpyI18n.t("action.failed", "action failed"));
                                 }

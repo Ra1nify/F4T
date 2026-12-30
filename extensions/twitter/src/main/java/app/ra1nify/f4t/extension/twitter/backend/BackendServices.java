@@ -30,6 +30,7 @@ public final class BackendServices {
         USER_MEDIA,
         USER_PHOTOS,
         USER_VIDEOS,
+        USER_LIVE,
         USER_LIKES,
         USER_SUPER_FOLLOWERS,
         USER_REPLIES,
@@ -85,6 +86,15 @@ public final class BackendServices {
 
     public interface TweetService {
         void setLiked(long tweetId, boolean liked, BackendTypes.Callback<Boolean> callback);
+
+        /** Downvotes (dislike) or undoes the downvote via DislikePost/UndoDislikePost. */
+        default void setDisliked(long tweetId, boolean disliked,
+                                 BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
 
         void setRetweeted(long tweetId, boolean retweeted, BackendTypes.Callback<Boolean> callback);
 
@@ -335,6 +345,53 @@ public final class BackendServices {
             }
         }
 
+        /** Loads sports leagues (SportsHubBySportQuery) for the Explore sports row. */
+        default void fetchSportsLeagues(
+                BackendTypes.Callback<List<ExploreTypes.SportsLeagueItem>> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Loads the notification detail timeline (NotificationDetailTimelineQuery). */
+        default void fetchNotificationDetailTimeline(
+                String notificationId, String cursor,
+                BackendTypes.Callback<ExploreTypes.ExploreFeed> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Lists timelines the user may pin (PinnableTimelinesQuery). */
+        default void fetchPinnableTimelines(
+                BackendTypes.Callback<List<BackendTypes.PinnedTimelineItem>> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Lists the user's currently pinned timelines (PinnedTimelinesQuery). */
+        default void fetchPinnedTimelines(
+                BackendTypes.Callback<List<BackendTypes.PinnedTimelineItem>> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Replaces the pinned timeline set (UpdatePinnedTimelines). */
+        default void updatePinnedTimelines(
+                List<BackendTypes.PinnedTimelineItem> items,
+                BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
         void suggestTypeahead(String query, int count,
                               BackendTypes.Callback<List<BackendTypes.SearchSuggestion>> callback);
     }
@@ -437,6 +494,15 @@ public final class BackendServices {
                             int durationMinutes, BackendTypes.Callback<String> callback);
 
         void fetchDraftPosts(BackendTypes.Callback<List<BackendTypes.DraftPostItem>> callback);
+
+        /** Drafts created on other devices that are not synced locally yet. */
+        default void fetchUnsyncedDrafts(
+                BackendTypes.Callback<List<BackendTypes.DraftPostItem>> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
 
         void createDraftPost(String text, long replyToTweetId, String quoteUrl,
                              List<String> mediaIds, BackendTypes.Callback<String> callback);

@@ -79,6 +79,8 @@ final class TweetCardView extends LinearLayout {
     private boolean prefHighContrast;
     private boolean prefUnderlineLinks;
     private boolean prefAlwaysShowAltText = true;
+    private String prefSwipeRight = SWIPE_ACTION_LIKE;
+    private String prefSwipeLeft = SWIPE_ACTION_REPLY;
 
     static boolean isSwipeActiveOrRecent() {
         return swipeActive
@@ -1123,10 +1125,16 @@ final class TweetCardView extends LinearLayout {
             prefHighContrast = prefs.getBoolean("highContrastMode", false);
             prefUnderlineLinks = prefs.getBoolean("underlineLinks", false);
             prefAlwaysShowAltText = prefs.getBoolean("alwaysShowAltText", true);
+            prefSwipeRight = normalizeSwipeAction(
+                    prefs.getString(PREF_SWIPE_RIGHT, SWIPE_ACTION_LIKE), SWIPE_ACTION_LIKE);
+            prefSwipeLeft = normalizeSwipeAction(
+                    prefs.getString(PREF_SWIPE_LEFT, SWIPE_ACTION_REPLY), SWIPE_ACTION_REPLY);
         } catch (Throwable ignored) {
             prefHighContrast = false;
             prefUnderlineLinks = false;
             prefAlwaysShowAltText = true;
+            prefSwipeRight = SWIPE_ACTION_LIKE;
+            prefSwipeLeft = SWIPE_ACTION_REPLY;
         }
     }
 
@@ -1205,17 +1213,14 @@ final class TweetCardView extends LinearLayout {
     private static final String PREF_SWIPE_LEFT = "timelineSwipeLeftAction";
 
     private String swipeAction(boolean rightward) {
-        String fallback = rightward ? SWIPE_ACTION_LIKE : SWIPE_ACTION_REPLY;
-        try {
-            String value = getContext().getSharedPreferences("f4t_harpy",
-                    android.content.Context.MODE_PRIVATE)
-                    .getString(rightward ? PREF_SWIPE_RIGHT : PREF_SWIPE_LEFT, fallback);
-            if (SWIPE_ACTION_NONE.equals(value) || SWIPE_ACTION_LIKE.equals(value)
-                    || SWIPE_ACTION_REPLY.equals(value) || SWIPE_ACTION_RETWEET.equals(value)
-                    || SWIPE_ACTION_MORE.equals(value) || SWIPE_ACTION_OPEN.equals(value)) {
-                return value;
-            }
-        } catch (Throwable ignored) {
+        return rightward ? prefSwipeRight : prefSwipeLeft;
+    }
+
+    private static String normalizeSwipeAction(String value, String fallback) {
+        if (SWIPE_ACTION_NONE.equals(value) || SWIPE_ACTION_LIKE.equals(value)
+                || SWIPE_ACTION_REPLY.equals(value) || SWIPE_ACTION_RETWEET.equals(value)
+                || SWIPE_ACTION_MORE.equals(value) || SWIPE_ACTION_OPEN.equals(value)) {
+            return value;
         }
         return fallback;
     }

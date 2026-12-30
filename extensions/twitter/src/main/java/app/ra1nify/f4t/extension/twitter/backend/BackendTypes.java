@@ -371,6 +371,22 @@ public final class BackendTypes {
                 new java.util.ArrayList<AnalyticsMetric>();
     }
 
+    /** One pinnable/pinned timeline entry (kind is the host pinned_timeline_type). */
+    public static final class PinnedTimelineItem {
+        public String kind = "";
+        public String id = "";
+        public String name = "";
+
+        public PinnedTimelineItem() {
+        }
+
+        public PinnedTimelineItem(String kind, String id, String name) {
+            this.kind = kind != null ? kind : "";
+            this.id = id != null ? id : "";
+            this.name = name != null ? name : "";
+        }
+    }
+
     /** Group read receipt entry returned by GetMessageReadTimestampsQuery. */
     public static final class DmReadReceipt {
         public String userId = "";

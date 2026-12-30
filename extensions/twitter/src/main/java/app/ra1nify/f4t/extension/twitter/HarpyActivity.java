@@ -2821,6 +2821,13 @@ public final class HarpyActivity extends Activity
         }
     }
 
+    @Override
+    public void openNotificationDetail(NotificationModel notification) {
+        if (notification == null) return;
+        openTransient(new NotificationDetailPage(
+                this, this, theme, getTransientTopInsetPx(), notification));
+    }
+
     // ---- TweetDetailPage.Host ----
 
     @Override
@@ -3394,6 +3401,50 @@ public final class HarpyActivity extends Activity
         }
     }
 
+    /** Grok has no surface in Harpy; its links (and the standalone app's) land here. */
+    private boolean isGrokLink(android.net.Uri uri) {
+        if (uri == null) return false;
+        String host = uri.getHost();
+        if (host != null) {
+            String lowerHost = host.toLowerCase(java.util.Locale.ROOT);
+            if ("grok.com".equals(lowerHost) || lowerHost.endsWith(".grok.com")) {
+                return true;
+            }
+        }
+        List<String> segs = uri.getPathSegments();
+        if (segs == null || segs.isEmpty()) return false;
+        if ("grok".equalsIgnoreCase(segs.get(0))) return true;
+        return segs.size() >= 2 && "i".equalsIgnoreCase(segs.get(0))
+                && "grok".equalsIgnoreCase(segs.get(1));
+    }
+
+    private void showGrokStoreDialog() {
+        new HarpyDialog.Builder(this, theme)
+                .title(HarpyI18n.t("grok.removed_title", "Grok is a separate app"))
+                .message(HarpyI18n.t("grok.removed_desc",
+                        "Grok is no longer part of X. Install the standalone Grok app to use it."))
+                .positiveButton(HarpyI18n.t("grok.get_app", "Get the Grok app"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                openGrokStore();
+                            }
+                        })
+                .negativeButton(HarpyI18n.t("common.close", "close"), null)
+                .show();
+    }
+
+    private void openGrokStore() {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW,
+                    android.net.Uri.parse("market://details?id=ai.x.grok"));
+            startActivity(intent);
+        } catch (Throwable ignored) {
+            NavIntents.openUrl(this,
+                    "https://play.google.com/store/apps/details?id=ai.x.grok");
+        }
+    }
+
     boolean openXUrlInternally(String rawUrl) {
         if (rawUrl == null || rawUrl.isEmpty()) return false;
         android.net.Uri uri;
@@ -3401,6 +3452,10 @@ public final class HarpyActivity extends Activity
             uri = android.net.Uri.parse(rawUrl);
         } catch (Throwable ignored) {
             return false;
+        }
+        if (isGrokLink(uri)) {
+            showGrokStoreDialog();
+            return true;
         }
         String scheme = uri.getScheme();
         if ("twitter".equalsIgnoreCase(scheme) || "x".equalsIgnoreCase(scheme)) {

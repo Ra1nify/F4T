@@ -253,6 +253,10 @@ final class SettingsRegistry {
                 HarpyI18n.t("settings.swipe_left", "swipe left on a tweet"), "",
                 "swipe left gesture like reply 时间线 手势 左滑",
                 SettingsPage.Section.DISPLAY, "display_swipe_left"));
+        list.add(search("pinned_timelines", HarpyIcons.Icon.PIN,
+                HarpyI18n.t("settings.pinned_timelines", "pinned timelines"), "",
+                "pinned timelines pin tabs 时间线 置顶",
+                SettingsPage.Section.DISPLAY, "display_pinned_timelines"));
         list.add(search("image_quality", HarpyIcons.Icon.PHOTO,
                 HarpyI18n.t("settings.tweet_image_quality", "tweet image quality"), "",
                 "image quality media 图片 画质",

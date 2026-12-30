@@ -27,7 +27,11 @@ import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
+
+import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
+import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
 /**
  * Self-drawn settings hub with in-page theme, display, media and general subpages.
@@ -1268,6 +1272,19 @@ final class SettingsPage implements HarpyPage {
                 });
         swipeLeftValueView = (TextView) swipeLeftRow.findViewWithTag("row_subtitle");
         content.addView(anchored("display_swipe_left", swipeLeftRow), topMarginParams(12));
+
+        content.addView(anchored("display_pinned_timelines", buildSubtitleNavRow(
+                HarpyIcons.Icon.PIN,
+                HarpyI18n.t("settings.pinned_timelines", "pinned timelines"),
+                HarpyI18n.t("settings.pinned_timelines_desc",
+                        "choose timelines pinned to your navigation"),
+                true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showPinnedTimelinesDialog();
+                    }
+                })), topMarginParams(12));
     }
 
     private String layoutModeLabel(String mode) {
@@ -1400,6 +1417,173 @@ final class SettingsPage implements HarpyPage {
                                     .apply();
                         } catch (Throwable ignored) {
                         }
+                    }
+                });
+    }
+
+    private void showPinnedTimelinesDialog() {
+        if (!HarpyBackend.isInstalled()) return;
+        HarpyBackend.get().search().fetchPinnableTimelines(
+                new BackendTypes.Callback<List<BackendTypes.PinnedTimelineItem>>() {
+                    @Override
+                    public void onSuccess(final List<BackendTypes.PinnedTimelineItem> pinnable) {
+                        HarpyBackend.get().search().fetchPinnedTimelines(
+                                new BackendTypes.Callback<List<BackendTypes.PinnedTimelineItem>>() {
+                                    @Override
+                                    public void onSuccess(
+                                            final List<BackendTypes.PinnedTimelineItem> pinned) {
+                                        activity.runOnUiThread(new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                if (!activity.isFinishing()
+                                                        && !activity.isDestroyed()) {
+                                                    showPinnedTimelinesPicker(pinnable, pinned);
+                                                }
+                                            }
+                                        });
+                                    }
+
+                                    @Override
+                                    public void onError(BackendTypes.Error err) {
+                                        showPinnedTimelinesPicker(pinnable, null);
+                                    }
+                                });
+                    }
+
+                    @Override
+                    public void onError(BackendTypes.Error err) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                                    HarpyToast.show(activity, theme,
+                                            HarpyI18n.t("common.load_failed",
+                                                    "something went wrong"), true);
+                                }
+                            }
+                        });
+                    }
+                });
+    }
+
+    private void showPinnedTimelinesPicker(
+            final List<BackendTypes.PinnedTimelineItem> pinnable,
+            List<BackendTypes.PinnedTimelineItem> pinned) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        final java.util.Set<String> selected = new java.util.HashSet<>();
+        if (pinned != null) {
+            for (BackendTypes.PinnedTimelineItem item : pinned) {
+                if (item != null) selected.add(pinnedKey(item));
+            }
+        }
+        LinearLayout list = new LinearLayout(activity);
+        list.setOrientation(LinearLayout.VERTICAL);
+        if (pinnable == null || pinnable.isEmpty()) {
+            TextView empty = new TextView(activity);
+            empty.setText(HarpyI18n.t("settings.pinned_timelines_empty",
+                    "no pinnable timelines"));
+            empty.setTextSize(14);
+            empty.setTypeface(Fonts.openSans(activity, false));
+            empty.setTextColor(theme.subtext);
+            empty.setPadding(dp(4), dp(10), dp(4), dp(10));
+            list.addView(empty);
+        } else {
+            for (final BackendTypes.PinnedTimelineItem item : pinnable) {
+                if (item == null) continue;
+                final TextView row = new TextView(activity);
+                row.setTextSize(15);
+                row.setTypeface(Fonts.openSans(activity, false));
+                row.setTextColor(theme.text);
+                row.setPadding(dp(6), dp(11), dp(6), dp(11));
+                row.setBackground(HarpyButtons.transparentRipple(activity, theme, 10));
+                paintPinnedRow(row, item, selected.contains(pinnedKey(item)));
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String key = pinnedKey(item);
+                        if (selected.contains(key)) {
+                            selected.remove(key);
+                        } else {
+                            selected.add(key);
+                        }
+                        paintPinnedRow(row, item, selected.contains(key));
+                    }
+                });
+                list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            }
+        }
+        ScrollView scroll = new ScrollView(activity);
+        scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
+
+        new HarpyDialog.Builder(activity, theme)
+                .title(HarpyI18n.t("settings.pinned_timelines", "pinned timelines"))
+                .view(scroll)
+                .positiveButton(HarpyI18n.t("common.save", "save"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                savePinnedTimelines(pinnable, selected);
+                            }
+                        })
+                .negativeButton(HarpyI18n.t("common.cancel", "cancel"), null)
+                .show();
+    }
+
+    private String pinnedKey(BackendTypes.PinnedTimelineItem item) {
+        return (item.kind != null ? item.kind : "") + ":"
+                + (item.id != null ? item.id : "");
+    }
+
+    private void paintPinnedRow(TextView row, BackendTypes.PinnedTimelineItem item,
+                                boolean checked) {
+        String mark = checked ? "✓ " : "○ ";
+        String name = item.name != null && !item.name.trim().isEmpty()
+                ? item.name.trim() : (item.id != null ? item.id : "");
+        row.setText(mark + name);
+    }
+
+    private void savePinnedTimelines(
+            final List<BackendTypes.PinnedTimelineItem> pinnable,
+            final java.util.Set<String> selected) {
+        List<BackendTypes.PinnedTimelineItem> items = new java.util.ArrayList<>();
+        if (pinnable != null) {
+            for (BackendTypes.PinnedTimelineItem item : pinnable) {
+                if (item != null && selected.contains(pinnedKey(item))) {
+                    items.add(item);
+                }
+            }
+        }
+        HarpyBackend.get().search().updatePinnedTimelines(items,
+                new BackendTypes.Callback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean ok) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (activity.isFinishing() || activity.isDestroyed()) return;
+                                HarpyToast.show(activity, theme,
+                                        HarpyI18n.t(Boolean.TRUE.equals(ok)
+                                                        ? "settings.pinned_timelines_saved"
+                                                        : "common.failed",
+                                                Boolean.TRUE.equals(ok)
+                                                        ? "pinned timelines saved"
+                                                        : "something went wrong"),
+                                        !Boolean.TRUE.equals(ok));
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(BackendTypes.Error err) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (activity.isFinishing() || activity.isDestroyed()) return;
+                                HarpyToast.show(activity, theme,
+                                        HarpyI18n.t("common.failed",
+                                                "something went wrong"), true);
+                            }
+                        });
                     }
                 });
     }

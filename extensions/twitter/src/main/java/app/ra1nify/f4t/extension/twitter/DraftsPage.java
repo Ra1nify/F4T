@@ -338,7 +338,6 @@ final class DraftsPage implements HarpyPage {
                                 @Override
                                 public void run() {
                                     if (gen != generation) return;
-                                    loading = false;
                                     loadError = false;
                                     serverDrafts.clear();
                                     if (items != null) {
@@ -346,7 +345,41 @@ final class DraftsPage implements HarpyPage {
                                             if (item != null) serverDrafts.add(item);
                                         }
                                     }
-                                    rendering();
+                                    // Merge drafts created on other devices.
+                                    try {
+                                        HarpyBackend.get().compose().fetchUnsyncedDrafts(
+                                                new BackendTypes.Callback<List<BackendTypes.DraftPostItem>>() {
+                                                    @Override
+                                                    public void onSuccess(
+                                                            final List<BackendTypes.DraftPostItem> unsynced) {
+                                                        postUi(new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                if (gen != generation) return;
+                                                                loading = false;
+                                                                mergeUnsyncedDrafts(unsynced);
+                                                                rendering();
+                                                            }
+                                                        });
+                                                    }
+
+                                                    @Override
+                                                    public void onError(
+                                                            BackendTypes.Error error) {
+                                                        postUi(new Runnable() {
+                                                            @Override
+                                                            public void run() {
+                                                                if (gen != generation) return;
+                                                                loading = false;
+                                                                rendering();
+                                                            }
+                                                        });
+                                                    }
+                                                });
+                                    } catch (Throwable ignored) {
+                                        loading = false;
+                                        rendering();
+                                    }
                                 }
                             });
                         }
@@ -369,6 +402,26 @@ final class DraftsPage implements HarpyPage {
             loadError = true;
             rendering();
         }
+    }
+
+    private void mergeUnsyncedDrafts(List<BackendTypes.DraftPostItem> unsynced) {
+        if (unsynced == null || unsynced.isEmpty()) return;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (BackendTypes.DraftPostItem item : serverDrafts) {
+            seen.add(draftKey(item));
+        }
+        for (BackendTypes.DraftPostItem item : unsynced) {
+            if (item != null && seen.add(draftKey(item))) {
+                serverDrafts.add(item);
+            }
+        }
+    }
+
+    private String draftKey(BackendTypes.DraftPostItem item) {
+        if (item == null) return "";
+        if (item.restId != null && !item.restId.isEmpty()) return "r:" + item.restId;
+        if (item.id != null && !item.id.isEmpty()) return "i:" + item.id;
+        return "t:" + (item.text != null ? item.text : "") + "@" + item.createdAtMs;
     }
 
     private void loadScheduled(final boolean clearList) {

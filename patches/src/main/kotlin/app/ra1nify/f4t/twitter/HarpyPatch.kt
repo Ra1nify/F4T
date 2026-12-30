@@ -337,6 +337,15 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val deleteBookmarkCollectionDesc = findUniqueQueryClass("DeleteBookmarkCollectionMutation", adapterTypes)
     val addToBookmarkCollectionDesc = findUniqueQueryClass("TweetAddToBookmarkCollectionMutation", adapterTypes)
     val bookmarkCollectionTimelineDesc = findUniqueQueryClass("BookmarkCollectionTimelineQuery", adapterTypes)
+    val sportsHubBySportDesc = findUniqueQueryClass("SportsHubBySportQuery", adapterTypes)
+    val dislikePostDesc = findUniqueQueryClass("DislikePost", adapterTypes)
+    val undoDislikePostDesc = findUniqueQueryClass("UndoDislikePost", adapterTypes)
+    val userProfileLiveDesc = findUniqueQueryClass("UserProfileLiveTimelineQuery", adapterTypes)
+    val unsyncedDraftsDesc = findUniqueQueryClass("GetUnsyncedDraftPosts", adapterTypes)
+    val notificationDetailDesc = findUniqueQueryClass("NotificationDetailTimelineQuery", adapterTypes)
+    val pinnableTimelinesDesc = findUniqueQueryClass("PinnableTimelinesQuery", adapterTypes)
+    val pinnedTimelinesDesc = findUniqueQueryClass("PinnedTimelinesQuery", adapterTypes)
+    val updatePinnedTimelinesDesc = findUniqueQueryClass("UpdatePinnedTimelines", adapterTypes)
     val bookmarkCollectionTweetDeleteDesc = findUniqueQueryClass("BookmarkCollectionTweetDelete", adapterTypes)
     val sendUrtFeedbackDesc = findUniqueQueryClass("SendUrtFeedback", adapterTypes)
     val dangerousLinkDomainsDesc = findUniqueQueryClass("GetDangerousLinkDomainsQuery", adapterTypes)
@@ -483,6 +492,15 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "deleteBookmarkCollection=${descriptorToClassName(deleteBookmarkCollectionDesc)}",
         "addToBookmarkCollection=${descriptorToClassName(addToBookmarkCollectionDesc)}",
         "bookmarkCollectionTimeline=${descriptorToClassName(bookmarkCollectionTimelineDesc)}",
+        "sportsHubBySport=${descriptorToClassName(sportsHubBySportDesc)}",
+        "dislikePost=${descriptorToClassName(dislikePostDesc)}",
+        "undoDislikePost=${descriptorToClassName(undoDislikePostDesc)}",
+        "userProfileLive=${descriptorToClassName(userProfileLiveDesc)}",
+        "unsyncedDrafts=${descriptorToClassName(unsyncedDraftsDesc)}",
+        "notificationDetail=${descriptorToClassName(notificationDetailDesc)}",
+        "pinnableTimelines=${descriptorToClassName(pinnableTimelinesDesc)}",
+        "pinnedTimelines=${descriptorToClassName(pinnedTimelinesDesc)}",
+        "updatePinnedTimelines=${descriptorToClassName(updatePinnedTimelinesDesc)}",
         "bookmarkCollectionTweetDelete=${descriptorToClassName(bookmarkCollectionTweetDeleteDesc)}",
         "sendUrtFeedback=${descriptorToClassName(sendUrtFeedbackDesc)}",
         "dangerousLinkDomains=${descriptorToClassName(dangerousLinkDomainsDesc)}",
@@ -530,6 +548,9 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "aiTrendById", "topicPage", "profileAnalytics",
         "bookmarkCollections", "createBookmarkCollection", "updateBookmarkCollection",
         "deleteBookmarkCollection", "addToBookmarkCollection", "bookmarkCollectionTimeline",
+        "sportsHubBySport",
+        "dislikePost", "undoDislikePost", "userProfileLive", "unsyncedDrafts",
+        "notificationDetail", "pinnableTimelines", "pinnedTimelines", "updatePinnedTimelines",
         "bookmarkCollectionTweetDelete", "sendUrtFeedback", "dangerousLinkDomains",
     )
     if (specKeys.size != specKeys.toSet().size || specKeys.toSet() != expectedKeys.toSet()) {

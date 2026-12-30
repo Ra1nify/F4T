@@ -46,6 +46,10 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
 
         void openNotificationUrl(String url);
 
+        /** Opens the aggregate notification detail timeline when available. */
+        default void openNotificationDetail(NotificationModel notification) {
+        }
+
         void setAppBarHidden(boolean hidden);
 
         void onModelsChanged(List<TweetModel> models);
