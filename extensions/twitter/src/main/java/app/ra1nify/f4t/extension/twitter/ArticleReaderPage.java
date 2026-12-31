@@ -32,8 +32,6 @@ final class ArticleReaderPage implements HarpyPage {
 
     interface Host {
         void onArticleReaderBack();
-
-        void openArticleWebFallback(String url);
     }
 
     private static final String PREFS_NAME = "f4t_harpy";
@@ -80,6 +78,7 @@ final class ArticleReaderPage implements HarpyPage {
     private boolean loading;
     private boolean loadError;
     private String lastErrorMessage = "";
+    private String lastErrorDetail = "";
     private int generation;
     private boolean destroyed;
 
@@ -91,7 +90,6 @@ final class ArticleReaderPage implements HarpyPage {
     private TextView fontMinusBtn;
     private TextView fontPlusBtn;
     private TextView themePill;
-    private ImageView openExternalBtn;
 
     private FrameLayout bodyFrame;
     private ScrollView scrollView;
@@ -107,7 +105,6 @@ final class ArticleReaderPage implements HarpyPage {
     private TextView inlineLoadingText;
     private LinearLayout inlineErrorBox;
     private ErrorRetryView inlineErrorView;
-    private TextView inlineFallbackBtn;
 
     private LinearLayout loadingContainer;
     private HarpySpinner loadingSpinner;
@@ -115,7 +112,6 @@ final class ArticleReaderPage implements HarpyPage {
 
     private LinearLayout errorContainer;
     private ErrorRetryView errorView;
-    private TextView errorFallbackBtn;
 
     ArticleReaderPage(Activity activity, Host host, HarpyTheme theme, int topInsetPx,
                       String articleRestId) {
@@ -220,23 +216,6 @@ final class ArticleReaderPage implements HarpyPage {
         themeLp.leftMargin = dp(6);
         parts.endActions.addView(themePill, themeLp);
 
-        openExternalBtn = HarpyIcons.create(activity, HarpyIcons.Icon.OPEN_EXTERNAL,
-                dp(19), readerText());
-        openExternalBtn.setPadding(dp(10), dp(10), dp(10), dp(10));
-        HarpyA11y.button(openExternalBtn, HarpyI18n.t("articles.action_open_x", "open in X"));
-        boolean hasId = !articleRestId.isEmpty();
-        openExternalBtn.setEnabled(hasId);
-        openExternalBtn.setAlpha(hasId ? 1f : 0.4f);
-        openExternalBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openWebFallback();
-            }
-        });
-        LinearLayout.LayoutParams extLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        extLp.leftMargin = dp(2);
-        parts.endActions.addView(openExternalBtn, extLp);
-
         return topBar;
     }
 
@@ -322,10 +301,6 @@ final class ArticleReaderPage implements HarpyPage {
             }
         });
         inlineErrorBox.addView(inlineErrorView, new LinearLayout.LayoutParams(-1, -2));
-        inlineFallbackBtn = buildOpenInXButton();
-        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(-2, -2);
-        fbLp.topMargin = dp(4);
-        inlineErrorBox.addView(inlineFallbackBtn, fbLp);
         inlineErrorBox.setVisibility(View.GONE);
         contentContainer.addView(inlineErrorBox, new LinearLayout.LayoutParams(-1, -2));
 
@@ -369,35 +344,8 @@ final class ArticleReaderPage implements HarpyPage {
         });
         errorContainer.addView(errorView, new LinearLayout.LayoutParams(-1, -2));
 
-        errorFallbackBtn = buildOpenInXButton();
-        LinearLayout.LayoutParams fbLp = new LinearLayout.LayoutParams(-2, -2);
-        fbLp.topMargin = dp(6);
-        errorContainer.addView(errorFallbackBtn, fbLp);
-
         errorContainer.setVisibility(View.GONE);
         return errorContainer;
-    }
-
-    private TextView buildOpenInXButton() {
-        TextView btn = new TextView(activity);
-        btn.setText(HarpyI18n.t("articles.open_in_x", "Open in X"));
-        btn.setTextSize(14);
-        btn.setTypeface(Fonts.comfortaa(activity, true));
-        btn.setGravity(Gravity.CENTER);
-        btn.setPadding(dp(22), dp(11), dp(22), dp(11));
-        btn.setClickable(true);
-        btn.setFocusable(true);
-        HarpyA11y.button(btn, HarpyI18n.t("articles.open_in_x", "Open in X"));
-        boolean hasId = !articleRestId.isEmpty();
-        btn.setEnabled(hasId);
-        btn.setAlpha(hasId ? 1f : 0.45f);
-        btn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openWebFallback();
-            }
-        });
-        return btn;
     }
 
     private void fetchArticle() {
@@ -462,6 +410,7 @@ final class ArticleReaderPage implements HarpyPage {
                                         ? safe(error.message)
                                         : HarpyI18n.t(
                                                 "common.load_failed", "something went wrong");
+                                lastErrorDetail = ErrorRetryView.formatError("ArticleReader", error);
                                 updateStateVisibility();
                             }
                         });
@@ -677,6 +626,7 @@ final class ArticleReaderPage implements HarpyPage {
             boolean showCenteredError = !loading && loadError && !showContent;
             if (showCenteredError && errorView != null) {
                 errorView.setMessage(lastErrorMessage);
+                errorView.setDetail(lastErrorDetail);
             }
             errorContainer.setVisibility(showCenteredError ? View.VISIBLE : View.GONE);
         }
@@ -688,6 +638,7 @@ final class ArticleReaderPage implements HarpyPage {
             boolean showInlineError = !loading && loadError && showContent && !hasLoaded;
             if (showInlineError && inlineErrorView != null) {
                 inlineErrorView.setMessage(lastErrorMessage);
+                inlineErrorView.setDetail(lastErrorDetail);
             }
             inlineErrorBox.setVisibility(showInlineError ? View.VISIBLE : View.GONE);
         }
@@ -766,10 +717,6 @@ final class ArticleReaderPage implements HarpyPage {
                     HarpyTheme.withAlpha(accent, 0x55),
                     Math.max(1, dp(1)), 15, ripple));
         }
-        if (openExternalBtn != null) {
-            HarpyIcons.setColor(openExternalBtn, text);
-            openExternalBtn.setBackground(rippleSurface(Color.TRANSPARENT, 0, 0, 20, ripple));
-        }
         if (coverBg != null) {
             coverBg.setColor(card);
         }
@@ -801,15 +748,6 @@ final class ArticleReaderPage implements HarpyPage {
         }
         if (inlineErrorView != null) {
             inlineErrorView.applyTheme(surfaceTheme);
-        }
-        int onAccentRipple = HarpyTheme.withAlpha(onAccent, 0x3D);
-        if (errorFallbackBtn != null) {
-            errorFallbackBtn.setTextColor(onAccent);
-            errorFallbackBtn.setBackground(rippleSurface(accent, 0, 0, 18, onAccentRipple));
-        }
-        if (inlineFallbackBtn != null) {
-            inlineFallbackBtn.setTextColor(onAccent);
-            inlineFallbackBtn.setBackground(rippleSurface(accent, 0, 0, 18, onAccentRipple));
         }
     }
 
@@ -889,12 +827,6 @@ final class ArticleReaderPage implements HarpyPage {
             return safe(loadedItem.coverMediaUrl);
         }
         return seedCoverUrl;
-    }
-
-    private void openWebFallback() {
-        if (host != null && !articleRestId.isEmpty()) {
-            host.openArticleWebFallback("https://x.com/i/article/" + articleRestId);
-        }
     }
 
     private static int estimateReadMinutes(String title, List<String> blocks) {

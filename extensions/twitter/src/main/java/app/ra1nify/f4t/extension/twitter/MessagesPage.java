@@ -57,8 +57,6 @@ final class MessagesPage implements HarpyPage {
         }
     }
 
-    private static final String MESSAGES_URL = "https://x.com/messages";
-    private static final String COMPOSE_DM_URL = "https://x.com/messages/compose";
     private static final long SKELETON_DELAY_MS = 1000L;
     private static final int PLACEHOLDER_COUNT = 6;
 
@@ -102,6 +100,10 @@ final class MessagesPage implements HarpyPage {
     private TextView emptyText;
     private LinearLayout errorBox;
     private TextView errorText;
+    private TextView errorDetailView;
+    private android.graphics.drawable.GradientDrawable errorDetailBg;
+    private TextView errorCopyBtn;
+    private android.graphics.drawable.GradientDrawable errorCopyBg;
     private final PageTopActions topActions;
 
     private final Runnable finishSkeletonTask = new Runnable() {
@@ -703,27 +705,6 @@ final class MessagesPage implements HarpyPage {
         emptyText.setTextColor(theme.subtext);
         emptyText.setGravity(Gravity.CENTER);
         box.addView(emptyText);
-
-        TextView openBtn = new TextView(activity);
-        openBtn.setText(HarpyI18n.t("common.open_in_x", "open in X"));
-        openBtn.setTextSize(15);
-        openBtn.setTypeface(Fonts.comfortaa(activity, false));
-        openBtn.setTextColor(theme.onPrimary);
-        openBtn.setGravity(Gravity.CENTER);
-        openBtn.setPadding(dp(20), dp(10), dp(20), dp(10));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(theme.accent);
-        bg.setCornerRadius(dp(16));
-        openBtn.setBackground(bg);
-        openBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                NavIntents.openUrl(activity, MESSAGES_URL);
-            }
-        });
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
-        bp.topMargin = dp(16);
-        box.addView(openBtn, bp);
         return box;
     }
 
@@ -740,6 +721,29 @@ final class MessagesPage implements HarpyPage {
         errorText.setTextColor(theme.error);
         errorText.setGravity(Gravity.CENTER);
         box.addView(errorText);
+
+        errorDetailView = new TextView(activity);
+        errorDetailView.setTextSize(11);
+        errorDetailView.setTypeface(android.graphics.Typeface.MONOSPACE);
+        errorDetailView.setTextColor(theme.subtext);
+        errorDetailView.setGravity(Gravity.START);
+        errorDetailView.setMaxLines(8);
+        errorDetailView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        errorDetailView.setTextIsSelectable(true);
+        errorDetailView.setPadding(dp(12), dp(8), dp(12), dp(8));
+        errorDetailBg = new GradientDrawable();
+        errorDetailBg.setColor(theme.card);
+        errorDetailBg.setCornerRadius(dp(10));
+        errorDetailView.setBackground(errorDetailBg);
+        LinearLayout.LayoutParams edp = new LinearLayout.LayoutParams(-1, -2);
+        edp.topMargin = dp(10);
+        box.addView(errorDetailView, edp);
+
+        LinearLayout actions = new LinearLayout(activity);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, -2);
+        ap.topMargin = dp(16);
 
         TextView retryBtn = new TextView(activity);
         retryBtn.setText(HarpyI18n.t("common.retry", "retry"));
@@ -760,9 +764,33 @@ final class MessagesPage implements HarpyPage {
                 HarpyBackend.get().dm().refresh(activity);
             }
         });
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
-        bp.topMargin = dp(16);
-        box.addView(retryBtn, bp);
+        actions.addView(retryBtn, new LinearLayout.LayoutParams(-2, -2));
+
+        errorCopyBtn = new TextView(activity);
+        errorCopyBtn.setText(HarpyI18n.t("action.copy_error", "copy error"));
+        errorCopyBtn.setTextSize(13);
+        errorCopyBtn.setTypeface(Fonts.comfortaa(activity, false));
+        errorCopyBtn.setTextColor(theme.primary);
+        errorCopyBtn.setGravity(Gravity.CENTER);
+        errorCopyBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
+        errorCopyBg = new GradientDrawable();
+        errorCopyBg.setColor(theme.card);
+        errorCopyBg.setCornerRadius(dp(16));
+        errorCopyBtn.setBackground(errorCopyBg);
+        errorCopyBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                String text = loadErrorReason != null && !loadErrorReason.trim().isEmpty()
+                        ? "[MessagesPage] " + loadErrorReason.trim() : "";
+                ErrorRetryView.copyErrorText(activity, theme, text);
+            }
+        });
+        HarpyA11y.button(errorCopyBtn, HarpyI18n.t("action.copy_error", "copy error"));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+        cp.leftMargin = dp(10);
+        actions.addView(errorCopyBtn, cp);
+
+        box.addView(actions, ap);
         return box;
     }
 
@@ -816,6 +844,15 @@ final class MessagesPage implements HarpyPage {
         }
         if (errorBox != null) {
             errorBox.setVisibility(showError ? View.VISIBLE : View.GONE);
+            String detail = loadErrorReason != null ? loadErrorReason.trim() : "";
+            boolean hasDetail = !detail.isEmpty();
+            if (errorDetailView != null) {
+                errorDetailView.setText(hasDetail ? "[MessagesPage] " + detail : "");
+                errorDetailView.setVisibility(hasDetail ? View.VISIBLE : View.GONE);
+            }
+            if (errorCopyBtn != null) {
+                errorCopyBtn.setVisibility(hasDetail ? View.VISIBLE : View.GONE);
+            }
         }
         if (emptyBox != null) {
             if (emptyText != null) {
@@ -1231,7 +1268,9 @@ final class MessagesPage implements HarpyPage {
 
     private void showNewConversationDialog() {
         if (!HarpyBackend.isReady()) {
-            NavIntents.openUrl(activity, COMPOSE_DM_URL);
+            HarpyToast.show(activity, theme,
+                    HarpyI18n.t("chat.dm_not_ready", "messages backend is not ready yet"),
+                    true);
             return;
         }
         LinearLayout box = new LinearLayout(activity);
@@ -1918,7 +1957,9 @@ final class MessagesPage implements HarpyPage {
                 String myId = HarpyBackend.get().dm().resolveUserId(activity);
                 String convId = HarpyBackend.get().dm().canonicalOneToOneId(myId, user.id);
                 if (convId.isEmpty()) {
-                    NavIntents.openUrl(activity, COMPOSE_DM_URL);
+                    HarpyToast.show(activity, theme,
+                            HarpyI18n.t("chat.dm_not_ready", "messages backend is not ready yet"),
+                            true);
                     return;
                 }
                 MessagesModel.Conversation seed = new MessagesModel.Conversation();

@@ -328,29 +328,6 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
         esp.topMargin = dp(12);
         emptyBox.addView(emptySub, esp);
 
-        TextView openBtn = new TextView(activity);
-        openBtn.setText(HarpyI18n.t("common.open_in_x", "open in X"));
-        openBtn.setTextSize(14);
-        openBtn.setTypeface(Fonts.comfortaa(activity, false));
-        openBtn.setTextColor(theme.onPrimary);
-        openBtn.setGravity(Gravity.CENTER);
-        openBtn.setPadding(dp(18), dp(10), dp(18), dp(10));
-        GradientDrawable openBg = new GradientDrawable();
-        openBg.setColor(theme.accent);
-        openBg.setCornerRadius(dp(16));
-        openBtn.setBackground(openBg);
-        openBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                NavIntents.openUrl(activity,
-                        "https://twitter.com/search?q=" + Uri.encode(currentQuery)
-                                + currentSuffix);
-            }
-        });
-        LinearLayout.LayoutParams obp = new LinearLayout.LayoutParams(-2, -2);
-        obp.topMargin = dp(16);
-        emptyBox.addView(openBtn, obp);
-
         emptyBox.setVisibility(View.GONE);
         body.addView(emptyBox, new FrameLayout.LayoutParams(-1, -1));
 
@@ -580,30 +557,22 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
-                            if (destroyed || !hasSearched || gen != searchGeneration) return;
-                            activity.runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    if (destroyed || !hasSearched || gen != searchGeneration) return;
-                                    List<TweetModel> models = false ? java.util.Collections.<TweetModel>emptyList() : null;
-                                    nextCursor = false && !true ? "" : "";
-                                    if (models != null && !models.isEmpty()) {
-                                        if (adapter != null) adapter.setModels(models);
-                                        showStateResults();
-                                    } else {
-                                        if (adapter != null) {
-                                            adapter.setModels(new ArrayList<TweetModel>());
-                                        }
-                                        if (true || true) {
-                                            showStateError();
-                                        } else {
-                                            showStateEmpty();
-                                        }
-                                    }
+                    public void onError(final BackendTypes.Error err) {
+                        if (destroyed || !hasSearched || gen != searchGeneration) return;
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (destroyed || !hasSearched || gen != searchGeneration) return;
+                                if (adapter != null) {
+                                    adapter.setModels(new ArrayList<TweetModel>());
                                 }
-                            });
-                        
+                                if (errorView != null) {
+                                    errorView.setDetail(
+                                            ErrorRetryView.formatError("TweetSearchPage", err));
+                                }
+                                showStateError();
+                            }
+                        });
                     }
                 });
             return;
@@ -1200,8 +1169,6 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
             ((ListShowPage.Host) host).onListClick(list.id, list.name != null ? list.name : "");
         } else if (activity instanceof HarpyActivity && list.id != null && !list.id.isEmpty()) {
             ((HarpyActivity) activity).openListById(list.id);
-        } else if (list.id != null && !list.id.isEmpty()) {
-            NavIntents.openUrl(activity, "https://twitter.com/i/lists/" + Uri.encode(list.id));
         } else {
             HarpyToast.show(activity, theme,
                     HarpyI18n.t("tweet_search.list_open_unavailable", "list unavailable"),

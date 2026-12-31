@@ -53,7 +53,6 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
 
     private static final long SKELETON_DELAY_MS = 1200L;
     private static final int SKELETON_CARDS = 6;
-    private static final String LIST_BASE_URL = "https://twitter.com/i/lists";
 
     private final Activity activity;
     private final Host host;
@@ -61,7 +60,6 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
     private final int topInsetPx;
     private final String displayName;
     private final String listId;
-    private final String listUrl;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable showEmptyRunnable = new Runnable() {
@@ -81,6 +79,7 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
     private boolean loadingMore;
     private boolean showingLoading = true;
     private boolean loadError;
+    private String lastErrorDetail = "";
     private ErrorRetryView errorView;
     private LinearLayout rootView;
     private HarpyPullToRefreshLayout pullRefresh;
@@ -121,7 +120,6 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
         this.currentName = this.displayName;
         String trimmedId = listId == null ? "" : listId.trim();
         this.listId = trimmedId;
-        this.listUrl = trimmedId.isEmpty() ? LIST_BASE_URL : LIST_BASE_URL + "/" + trimmedId;
         this.topActions = new PageTopActions(activity, theme, "list:" + listId,
                 new PageTopActions.Provider() {
                     @Override
@@ -333,7 +331,7 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -341,16 +339,9 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
                                 if (destroyed || adapter == null) return;
                                 showingLoading = false;
                                 if (pullRefresh != null) pullRefresh.setRefreshing(false);
-                                if (false && !true) {
-                                    loadError = false;
-                                    if (!java.util.Collections.<TweetModel>emptyList().isEmpty()) {
-                                        nextCursor = "";
-                                        unfilteredModels.clear();
-                                        unfilteredModels.addAll(java.util.Collections.<TweetModel>emptyList());
-                                    }
-                                } else {
-                                    loadError = true;
-                                }
+                                loadError = true;
+                                lastErrorDetail = ErrorRetryView.formatError("ListTimeline", err);
+                                if (errorView != null) errorView.setDetail(lastErrorDetail);
                                 applyFilteredModels();
                             }
                         });

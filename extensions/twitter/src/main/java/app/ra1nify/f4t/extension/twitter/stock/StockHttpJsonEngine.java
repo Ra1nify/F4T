@@ -263,6 +263,18 @@ public final class StockHttpJsonEngine {
         }
     }
 
+    /** Executes an authenticated REST JSON POST request (e.g. POST /1.1/account/backup_code.json). */
+    public static HttpJsonResult executeRestPostJson(long userId, String url, String jsonBody) {
+        long start = System.currentTimeMillis();
+        StockUserGraph.UserTransport transport = StockUserGraph.resolveTransport(userId);
+        if (transport == null) {
+            return new HttpJsonResult(0, false, null, null,
+                    "No UserTransport for uid=" + userId, elapsed(start), url);
+        }
+        return executeRequest(transport.callFactory, url, "POST",
+                jsonBody != null ? jsonBody : "{}", JSON_MEDIA_TYPE, start, null);
+    }
+
     /** REST form POST with explicit request headers on an already-resolved Call.Factory. */
     public static HttpJsonResult executeRestPostFormWithClient(Object callFactory, String url,
                                                                Map<String, String> params,

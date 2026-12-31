@@ -79,6 +79,7 @@ final class DraftsPage implements HarpyPage {
     private int activeTab = TAB_LOCAL;
     private boolean loading;
     private boolean loadError;
+    private String lastErrorDetail = "";
     private int generation;
     private boolean destroyed;
     private boolean shownOnce;
@@ -377,6 +378,7 @@ final class DraftsPage implements HarpyPage {
                                     if (gen != generation) return;
                                     loading = false;
                                     loadError = true;
+                                    lastErrorDetail = ErrorRetryView.formatError("DraftsPage", error);
                                     rendering();
                                 }
                             });
@@ -453,6 +455,7 @@ final class DraftsPage implements HarpyPage {
                                     if (gen != generation) return;
                                     loading = false;
                                     loadError = true;
+                                    lastErrorDetail = ErrorRetryView.formatError("DraftsPage", error);
                                     rendering();
                                 }
                             });
@@ -503,6 +506,7 @@ final class DraftsPage implements HarpyPage {
             emptyBox.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
         }
         if (errorView != null) {
+            if (showError) errorView.setDetail(lastErrorDetail);
             errorView.setVisibility(showError ? View.VISIBLE : View.GONE);
         }
         if (adapter != null) adapter.notifyDataSetChanged();

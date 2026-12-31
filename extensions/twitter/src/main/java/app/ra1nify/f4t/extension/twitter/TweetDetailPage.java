@@ -66,7 +66,6 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
     private TextView infoView;
     private TextView emptyView;
     private TextView noteView;
-    private TextView openButton;
     private LinearLayout parentBox;
     private View focalShimmer;
     private ErrorRetryView focalErrorView;
@@ -334,25 +333,6 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
         loadMoreErrParams.topMargin = dp(8);
         footerView.addView(repliesLoadMoreErrorView, loadMoreErrParams);
 
-        openButton = new TextView(activity);
-        openButton.setText(HarpyI18n.t("common.open_in_x", "open in X"));
-        openButton.setTextSize(14);
-        openButton.setTypeface(Fonts.comfortaa(activity, false));
-        openButton.setGravity(Gravity.CENTER);
-        openButton.setPadding(dp(18), dp(10), dp(18), dp(10));
-        paintOpenButton(theme);
-        openButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                NavIntents.openTweet(activity, model);
-            }
-        });
-        LinearLayout.LayoutParams openParams =
-                new LinearLayout.LayoutParams(-2, -2);
-        openParams.topMargin = dp(16);
-        openParams.gravity = Gravity.CENTER_HORIZONTAL;
-        footerView.addView(openButton, openParams);
-
         replyAdapter = new ReplyAdapter();
         list.addHeaderView(headerView, null, false);
         list.addFooterView(footerView, null, false);
@@ -440,17 +420,19 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
                                 if (destroyed || replyAdapter == null) return;
                                 if (focalShimmer != null) focalShimmer.setVisibility(View.GONE);
+                                String detail = ErrorRetryView.formatError("TweetDetailPage", err);
                                 boolean focalMissing = isSeedOnlyModel(model);
                                 if (focalMissing) {
                                     if (card != null) card.setVisibility(View.GONE);
                                     if (focalErrorView != null) {
+                                        focalErrorView.setDetail(detail);
                                         focalErrorView.setVisibility(View.VISIBLE);
                                     }
                                 } else {
@@ -461,6 +443,9 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
                                 }
                                 repliesLoading = false;
                                 repliesLoadError = !focalMissing;
+                                if (!focalMissing && repliesErrorView != null) {
+                                    repliesErrorView.setDetail(detail);
+                                }
                                 allReplies.clear();
                                 renderReplies(allReplies);
                                 if (noteView != null) noteView.setVisibility(View.GONE);
@@ -719,14 +704,6 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
         convertPool.shutdownNow();
     }
 
-    private void paintOpenButton(HarpyTheme current) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(current.accent);
-        bg.setCornerRadius(dp(16));
-        openButton.setBackground(bg);
-        openButton.setTextColor(current.onPrimary);
-    }
-
     @Override
     public void onThemeChanged(HarpyTheme newTheme) {
         theme = newTheme;
@@ -742,7 +719,6 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
         }
         if (focalErrorView != null) focalErrorView.applyTheme(theme);
         if (repliesErrorView != null) repliesErrorView.applyTheme(theme);
-        if (openButton != null) paintOpenButton(theme);
         if (parentBox != null) {
             for (int i = 0; i < parentBox.getChildCount(); i++) {
                 View child = parentBox.getChildAt(i);

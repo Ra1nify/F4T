@@ -1326,8 +1326,6 @@ final class TweetSearchFilterPage implements HarpyPage {
         if (host != null) {
             host.onSearchFilterSubmit(buildQueryFromState(state), suffix, state);
         } else {
-            NavIntents.openUrl(activity,
-                    "https://twitter.com/search?q=" + Uri.encode(buildQueryFromState(state)) + suffix);
             closeHost();
         }
     }

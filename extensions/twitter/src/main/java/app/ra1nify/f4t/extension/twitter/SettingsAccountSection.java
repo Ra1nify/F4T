@@ -90,6 +90,65 @@ final class SettingsAccountSection {
                     host.topMarginParams(12));
         }
 
+        // Native Harpy dialogs for static / non-OCF account & security operations.
+        content.addView(buildNativeSecurityRow(
+                HarpyI18n.t("settings.account_info", "account information"),
+                HarpyI18n.t("settings.account_info_desc", "username, phone, email & country"),
+                "https://x.com/settings/account/information",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        new AccountSecurityDialogs(activity, host.getTheme())
+                                .showAccountInfoDialog();
+                    }
+                }), host.topMarginParams(12));
+        content.addView(buildNativeSecurityRow(
+                HarpyI18n.t("settings.change_password", "change password"),
+                HarpyI18n.t("settings.change_password_desc", "update your X password"),
+                "https://x.com/settings/password",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        new AccountSecurityDialogs(activity, host.getTheme())
+                                .showChangePasswordDialog();
+                    }
+                }), host.topMarginParams(12));
+        content.addView(buildNativeSecurityRow(
+                HarpyI18n.t("settings.two_factor", "two-factor authentication"),
+                HarpyI18n.t("settings.two_factor_desc",
+                        "authenticator app, SMS & backup code"),
+                "https://x.com/settings/login_verification",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        new AccountSecurityDialogs(activity, host.getTheme())
+                                .showTwoFactorDialog();
+                    }
+                }), host.topMarginParams(12));
+        content.addView(buildNativeSecurityRow(
+                HarpyI18n.t("settings.passkeys", "passkeys"),
+                HarpyI18n.t("settings.passkeys_desc", "view registered device passkeys"),
+                "https://x.com/settings/passkeys",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        new AccountSecurityDialogs(activity, host.getTheme())
+                                .showPasskeysDialog();
+                    }
+                }), host.topMarginParams(12));
+        content.addView(buildNativeSecurityRow(
+                HarpyI18n.t("settings.connected_accounts", "connected accounts"),
+                HarpyI18n.t("settings.connected_accounts_desc",
+                        "Google and Apple sign-in connections"),
+                "https://x.com/settings/connected_accounts",
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        new AccountSecurityDialogs(activity, host.getTheme())
+                                .showConnectedAccountsDialog();
+                    }
+                }), host.topMarginParams(12));
+
         // X-hosted sensitive operations; keep the safety note right above them.
         TextView note = new TextView(activity);
         note.setText(HarpyI18n.t("settings.account_note",
@@ -100,39 +159,12 @@ final class SettingsAccountSection {
         content.addView(note, host.topMarginParams(14));
 
         content.addView(buildExternalSettingRow(
-                HarpyI18n.t("settings.account_info", "account information"),
-                HarpyI18n.t("settings.account_info_desc", "username, phone, email & country"),
-                theme.text,
-                "https://x.com/settings/account/information"), host.topMarginParams(12));
-        content.addView(buildExternalSettingRow(
-                HarpyI18n.t("settings.change_password", "change password"),
-                HarpyI18n.t("settings.change_password_desc", "update your X password"),
-                theme.text,
-                "https://x.com/settings/password"), host.topMarginParams(12));
-        content.addView(buildExternalSettingRow(
-                HarpyI18n.t("settings.two_factor", "two-factor authentication"),
-                HarpyI18n.t("settings.two_factor_desc",
-                        "authenticator app, SMS & security keys"),
-                theme.text,
-                "https://x.com/settings/login_verification"), host.topMarginParams(12));
-        content.addView(buildExternalSettingRow(
-                HarpyI18n.t("settings.passkeys", "passkeys"),
-                HarpyI18n.t("settings.passkeys_desc", "sign in faster with device passkeys"),
-                theme.text,
-                "https://x.com/settings/passkeys"), host.topMarginParams(12));
-        content.addView(buildExternalSettingRow(
                 HarpyI18n.t("settings.security_keys", "security keys"),
                 HarpyI18n.t("settings.security_keys_desc",
                         "physical keys and two-factor hardware"),
                 theme.text,
                 "https://x.com/settings/account/login_verification/security_keys"),
                 host.topMarginParams(12));
-        content.addView(buildExternalSettingRow(
-                HarpyI18n.t("settings.connected_accounts", "connected accounts"),
-                HarpyI18n.t("settings.connected_accounts_desc",
-                        "Google and Apple sign-in connections"),
-                theme.text,
-                "https://x.com/settings/connected_accounts"), host.topMarginParams(12));
         content.addView(buildExternalSettingRow(
                 HarpyI18n.t("settings.identity_verification", "identity verification"),
                 HarpyI18n.t("settings.identity_verification_desc",
@@ -786,6 +818,59 @@ final class SettingsAccountSection {
         infoLp.leftMargin = host.dp(12);
         card.addView(info, infoLp);
         return card;
+    }
+
+    private View buildNativeSecurityRow(String titleText, String subtitleText,
+                                        final String fallbackUrl, final Runnable action) {
+        HarpyTheme theme = host.getTheme();
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(host.dp(16), host.dp(14), host.dp(16), host.dp(14));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(theme.card);
+        bg.setCornerRadius(host.dp(12));
+        row.setBackground(bg);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (HarpyBackend.isInstalled()) {
+                    action.run();
+                } else {
+                    NavIntents.openHostRoute(activity, fallbackUrl);
+                }
+            }
+        });
+        HarpyA11y.button(row, titleText);
+
+        LinearLayout texts = new LinearLayout(activity);
+        texts.setOrientation(LinearLayout.VERTICAL);
+
+        TextView title = new TextView(activity);
+        title.setText(titleText);
+        title.setTextSize(16);
+        title.setTypeface(Fonts.comfortaa(activity, false));
+        title.setTextColor(theme.text);
+        texts.addView(title);
+
+        TextView sub = new TextView(activity);
+        sub.setText(subtitleText);
+        sub.setTextSize(13);
+        sub.setTypeface(Fonts.openSans(activity, false));
+        sub.setTextColor(theme.subtext);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = host.dp(2);
+        texts.addView(sub, sp);
+
+        row.addView(texts, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        ImageView chevron = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON,
+                host.dp(16), theme.subtext);
+        chevron.setRotation(180f);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(host.dp(16), host.dp(16));
+        cp.leftMargin = host.dp(8);
+        row.addView(chevron, cp);
+        return row;
     }
 
     private View buildExternalSettingRow(String titleText, String subtitleText,

@@ -743,7 +743,7 @@ final class GifPickerPage implements HarpyPage {
                                 String msg = (error != null && !error.message.isEmpty())
                                         ? error.message
                                         : HarpyI18n.t("gif.load_failed", "could not load GIFs");
-                                showError(msg);
+                                showError(msg, ErrorRetryView.formatError("GifPicker", error));
                             }
                         });
                     }
@@ -757,8 +757,13 @@ final class GifPickerPage implements HarpyPage {
     }
 
     private void showError(String message) {
+        showError(message, "");
+    }
+
+    private void showError(String message, String detail) {
         if (errorView != null) {
             errorView.setMessage(message);
+            errorView.setDetail(detail);
         }
         showState(3);
     }

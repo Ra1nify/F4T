@@ -48,6 +48,7 @@ final class AboutAccountPage implements HarpyPage {
     private BackendTypes.AboutProfile profile;
     private boolean loading;
     private boolean loadError;
+    private String lastErrorDetail = "";
     private int generation;
     private volatile boolean destroyed;
 
@@ -133,6 +134,7 @@ final class AboutAccountPage implements HarpyPage {
         final int gen = ++generation;
         loading = true;
         loadError = false;
+        lastErrorDetail = "";
         if (retry) profile = null;
         render();
         if (!HarpyBackend.isReady() || screenName.isEmpty()) {
@@ -164,7 +166,7 @@ final class AboutAccountPage implements HarpyPage {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -172,6 +174,7 @@ final class AboutAccountPage implements HarpyPage {
                                 if (destroyed || gen != generation) return;
                                 loading = false;
                                 loadError = true;
+                                lastErrorDetail = ErrorRetryView.formatError("AboutAccount", err);
                                 profile = null;
                                 render();
                             }
@@ -185,8 +188,9 @@ final class AboutAccountPage implements HarpyPage {
         boolean hasProfile = profile != null;
         contentScroll.setVisibility(hasProfile ? View.VISIBLE : View.GONE);
         loadingBox.setVisibility(!hasProfile && loading ? View.VISIBLE : View.GONE);
-        errorView.setVisibility(!hasProfile && !loading && loadError
-                ? View.VISIBLE : View.GONE);
+        boolean showErr = !hasProfile && !loading && loadError;
+        if (showErr) errorView.setDetail(lastErrorDetail);
+        errorView.setVisibility(showErr ? View.VISIBLE : View.GONE);
         if (hasProfile) {
             buildContent(profile);
         }

@@ -23,8 +23,6 @@ final class AboutPage implements HarpyPage {
     interface Host {
         void onAboutBack();
 
-        void onOpenOriginal();
-
         void onOpenUrl(String url);
     }
 
@@ -345,17 +343,6 @@ final class AboutPage implements HarpyPage {
                         }
                         showingLicenses = true;
                         rebuild();
-                    }
-                }));
-        panel.addView(buildMenuRow(overlay, HarpyIcons.Icon.OPEN_EXTERNAL,
-                HarpyI18n.t("settings.open_original", "open original X"),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        if (overlay.getParent() instanceof ViewGroup) {
-                            ((ViewGroup) overlay.getParent()).removeView(overlay);
-                        }
-                        host.onOpenOriginal();
                     }
                 }));
         overlay.addView(panel, new FrameLayout.LayoutParams(

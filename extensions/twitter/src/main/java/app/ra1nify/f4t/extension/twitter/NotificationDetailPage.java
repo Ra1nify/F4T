@@ -36,6 +36,7 @@ final class NotificationDetailPage implements HarpyPage, TweetCardView.Listener 
     private boolean destroyed;
     private boolean loading = true;
     private boolean loadFailed;
+    private String lastErrorDetail = "";
     private final List<TweetModel> tweets = new ArrayList<>();
     private String bottomCursor = "";
     private boolean loadingMore;
@@ -143,7 +144,7 @@ final class NotificationDetailPage implements HarpyPage, TweetCardView.Listener 
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -151,7 +152,11 @@ final class NotificationDetailPage implements HarpyPage, TweetCardView.Listener 
                                 if (destroyed || gen != generation) return;
                                 loading = false;
                                 loadingMore = false;
-                                if (!more) loadFailed = true;
+                                if (!more) {
+                                    loadFailed = true;
+                                    lastErrorDetail = ErrorRetryView.formatError(
+                                            "NotificationDetail", err);
+                                }
                                 render();
                             }
                         });
@@ -177,6 +182,7 @@ final class NotificationDetailPage implements HarpyPage, TweetCardView.Listener 
         if (loadFailed && tweets.isEmpty()) {
             contentBox.addView(new ErrorRetryView(activity, theme,
                     HarpyI18n.t("common.load_failed", "something went wrong"),
+                    lastErrorDetail,
                     new Runnable() {
                         @Override
                         public void run() {

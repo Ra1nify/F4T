@@ -77,6 +77,7 @@ public final class BackendTypes {
     public static final class AccountSettings {
         public String screenName = "";
         public String language = "";
+        public String countryCode = "";
         public boolean isProtected;
         public boolean displaySensitiveMedia;
         public boolean discoverableByEmail;
@@ -92,6 +93,53 @@ public final class BackendTypes {
         public boolean allowLoggedOutDevicePersonalization;
         public boolean altTextComposeEnabled;
         public boolean protectPasswordReset;
+        public final java.util.List<SsoConnectionItem> ssoConnections =
+                new java.util.ArrayList<SsoConnectionItem>();
+    }
+
+    /** Connected SSO provider entry from /1.1/account/settings.json ext_sso_connections. */
+    public static final class SsoConnectionItem {
+        public String provider = "";
+        public String idHash = "";
+
+        public SsoConnectionItem() {
+        }
+
+        public SsoConnectionItem(String provider, String idHash) {
+            this.provider = provider != null ? provider : "";
+            this.idHash = idHash != null ? idHash : "";
+        }
+    }
+
+    /** Email and phone summary returned by /1.1/users/email_phone_info.json. */
+    public static final class AccountEmailPhoneInfo {
+        public String email = "";
+        public boolean emailVerified;
+        public String phoneNumber = "";
+        public boolean phoneVerified;
+
+        public AccountEmailPhoneInfo() {
+        }
+    }
+
+    /** Two-factor authentication status returned by TwoFactorAuthSettingsQuery. */
+    public static final class TwoFactorAuthStatus {
+        public boolean enabled;
+        public final java.util.List<String> enabledMethods =
+                new java.util.ArrayList<String>();
+
+        public TwoFactorAuthStatus() {
+        }
+    }
+
+    /** Registered passkey entry returned by GetPasskeysQuery. */
+    public static final class PasskeyItem {
+        public String id = "";
+        public String clientType = "";
+        public long createdAtMs;
+
+        public PasskeyItem() {
+        }
     }
 
     public static final class TranslationResult {

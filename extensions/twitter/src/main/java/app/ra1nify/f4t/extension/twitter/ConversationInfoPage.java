@@ -62,7 +62,6 @@ final class ConversationInfoPage implements HarpyPage {
         }
     }
 
-    private static final String MESSAGES_BASE_URL = "https://x.com/messages/";
     private static final String REPORT_BASE_URL =
             "https://x.com/i/safety/report_story?source=dm&conversation_id=";
     private static final int REQ_PICK_GROUP_AVATAR = 4921;
@@ -1193,7 +1192,11 @@ final class ConversationInfoPage implements HarpyPage {
 
                                                             @Override
                                                             public void onError(BackendTypes.Error err) {
-                                                                NavIntents.openUrl(activity, messagesUrl());
+                                                                if (destroyed) return;
+                                                                HarpyToast.show(activity, theme,
+                                                                        ErrorRetryView.formatError(
+                                                                                "ConversationInfo", err),
+                                                                        true);
                                                             }
                                                         });
                                             }
@@ -1276,17 +1279,6 @@ final class ConversationInfoPage implements HarpyPage {
                         confirmDeleteConversation();
                     }
                 }), topMargin(dp(6)));
-
-        card.addView(buildActionRow(HarpyIcons.Icon.OPEN_EXTERNAL,
-                HarpyI18n.t("dm.open_in_x", "open in X"),
-                null,
-                theme.text,
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        NavIntents.openUrl(activity, messagesUrl());
-                    }
-                }));
 
         return card;
     }
@@ -2092,10 +2084,6 @@ final class ConversationInfoPage implements HarpyPage {
             }
         }
         return new ArrayList<Participant>(unique.values());
-    }
-
-    private String messagesUrl() {
-        return convId.isEmpty() ? "https://x.com/messages" : MESSAGES_BASE_URL + convId;
     }
 
     private TextView sectionHeader(String text) {

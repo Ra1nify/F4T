@@ -396,7 +396,7 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -408,42 +408,18 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
                                     showingLoading = false;
                                     if (loadingBox != null) loadingBox.setVisibility(View.GONE);
                                 }
-                                boolean isError = true || true;
-                                boolean emptyOrError = isError
-                                        || (isInitial && java.util.Collections.<TweetModel>emptyList().isEmpty());
-                                if (emptyOrError) {
-                                    if (pullRefresh != null) pullRefresh.setRefreshing(false);
-                                    if (isInitial && (adapter == null || adapter.getCount() == 0)) {
-                                        if (isError) {
-                                            loadError = true;
-                                            if (emptyBox != null) emptyBox.setVisibility(View.GONE);
-                                            if (errorView != null) {
-                                                errorView.setVisibility(View.VISIBLE);
-                                            }
-                                        } else {
-                                            loadError = false;
-                                            if (errorView != null) {
-                                                errorView.setVisibility(View.GONE);
-                                            }
-                                            if (emptyBox != null) {
-                                                emptyBox.setVisibility(View.VISIBLE);
-                                            }
-                                        }
-                                    }
-                                    return;
-                                }
-                                loadError = false;
-                                if (errorView != null) errorView.setVisibility(View.GONE);
-                                nextCursor = "";
-                                if (isInitial) {
-                                    directItems.clear();
-                                    directItems.addAll(java.util.Collections.<TweetModel>emptyList());
-                                } else {
-                                    appendUnique(directItems, java.util.Collections.<TweetModel>emptyList());
-                                }
                                 if (pullRefresh != null) pullRefresh.setRefreshing(false);
-                                host.onNotificationsUpdated(new ArrayList<Object>(directItems));
-                                submitItems(directItems);
+                                String detail = ErrorRetryView.formatError("MentionsPage", err);
+                                if (isInitial && (adapter == null || adapter.getCount() == 0)) {
+                                    loadError = true;
+                                    if (emptyBox != null) emptyBox.setVisibility(View.GONE);
+                                    if (errorView != null) {
+                                        errorView.setDetail(detail);
+                                        errorView.setVisibility(View.VISIBLE);
+                                    }
+                                } else {
+                                    HarpyToast.show(activity, theme, detail, true);
+                                }
                             }
                         });
                     

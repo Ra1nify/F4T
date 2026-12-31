@@ -30,11 +30,6 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
         boolean isHidePromotedEnabled();
     }
 
-    private static final String ACCOUNT_SETTINGS_URL =
-            "https://api.x.com/1.1/account/settings.json"
-                    + "?include_universal_quality_filtering=true"
-                    + "&include_nsfw_user_flag=true"
-                    + "&include_alt_text_compose=true";
     private static final String POLL_VOTE_URL = "https://caps.twitter.com/v2/capi/passthrough/1";
     static final String TAG = "F4TStockP0";
 
@@ -64,7 +59,7 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
         this.composeService = new StockComposeService(env);
         this.articleService = new StockArticleService(env);
         this.mediaService = new StockMediaService();
-        this.accountSettingsService = new StockAccountSettingsService();
+        this.accountSettingsService = new StockAccountSettingsService(env);
     }
 
     @Override
@@ -1446,78 +1441,6 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
     }
 
     // ---- Account Settings Service (/1.1/account/settings.json) ----
-
-    private final class StockAccountSettingsService implements BackendServices.AccountSettingsService {
-
-        @Override
-        public void fetchSettings(final BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
-            final long uid = env.getActiveUserId();
-            StockHttpJsonEngine.runBackground(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                    StockHttpJsonEngine.HttpJsonResult res =
-                            StockHttpJsonEngine.executeRestGet(uid, ACCOUNT_SETTINGS_URL);
-                    if (!res.ok) {
-                        StockHttpJsonEngine.postError(callback, StockHttpJsonEngine.toBackendError(res));
-                        return;
-                    }
-                    StockHttpJsonEngine.postSuccess(callback,
-                            TwitterJsonParser.parseAccountSettings(res.json));
-                    } catch (Throwable t) {
-                        Log.w(TAG, "backend task failed", t);
-                        StockHttpJsonEngine.postError(callback,
-                                BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN,
-                                        t.getMessage()));
-                    }
-                }
-            });
-        }
-
-        @Override
-        public void updateBooleanSetting(String key, boolean value,
-                                         BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
-            updateStringSetting(key, value ? "true" : "false", callback);
-        }
-
-        @Override
-        public void updateStringSetting(final String key, final String value,
-                                        final BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
-            Map<String, String> params = new HashMap<>();
-            params.put(key, value);
-            updateSettings(params, callback);
-        }
-
-        @Override
-        public void updateSettings(final Map<String, String> params,
-                                   final BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
-            final long uid = env.getActiveUserId();
-            final Map<String, String> bodyParams = params != null
-                    ? new HashMap<>(params) : new HashMap<String, String>();
-            StockHttpJsonEngine.runBackground(new Runnable() {
-                @Override
-                public void run() {
-                    try {
-                        StockHttpJsonEngine.HttpJsonResult res =
-                                StockHttpJsonEngine.executeRestPostForm(
-                                        uid, ACCOUNT_SETTINGS_URL, bodyParams);
-                        if (!res.ok) {
-                            StockHttpJsonEngine.postError(callback,
-                                    StockHttpJsonEngine.toBackendError(res));
-                            return;
-                        }
-                        StockHttpJsonEngine.postSuccess(callback,
-                                TwitterJsonParser.parseAccountSettings(res.json));
-                    } catch (Throwable t) {
-                        Log.w(TAG, "backend task failed", t);
-                        StockHttpJsonEngine.postError(callback,
-                                BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN,
-                                        t.getMessage()));
-                    }
-                }
-            });
-        }
-    }
 
     // ---- Helpers ----
 

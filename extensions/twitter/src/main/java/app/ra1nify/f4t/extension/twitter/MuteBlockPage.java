@@ -78,6 +78,7 @@ final class MuteBlockPage implements HarpyPage {
     private int activeTab = 0;
     private boolean loading = true;
     private boolean loadError;
+    private String lastErrorDetail = "";
     private boolean loadingMore;
     private int generation;
     private String nextCursor = "";
@@ -314,7 +315,7 @@ final class MuteBlockPage implements HarpyPage {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -325,6 +326,7 @@ final class MuteBlockPage implements HarpyPage {
                                 if (!loadMore) {
                                     users.clear();
                                     loadError = true;
+                                    lastErrorDetail = ErrorRetryView.formatError("MuteBlockPage", err);
                                 }
                                 rendering();
                             }
@@ -377,7 +379,7 @@ final class MuteBlockPage implements HarpyPage {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -386,6 +388,7 @@ final class MuteBlockPage implements HarpyPage {
                                 loading = false;
                                 keywords.clear();
                                 loadError = true;
+                                lastErrorDetail = ErrorRetryView.formatError("MuteBlockPage", err);
                                 rendering();
                             }
                         });
@@ -428,8 +431,9 @@ final class MuteBlockPage implements HarpyPage {
             }
         }
         if (errorView != null) {
-            errorView.setVisibility(count == 0 && !loading && loadError
-                    ? View.VISIBLE : View.GONE);
+            boolean showErr = count == 0 && !loading && loadError;
+            if (showErr) errorView.setDetail(lastErrorDetail);
+            errorView.setVisibility(showErr ? View.VISIBLE : View.GONE);
         }
     }
 

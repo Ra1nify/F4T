@@ -1752,7 +1752,9 @@ public final class HarpyActivity extends Activity
             }
             if (!(page instanceof ErrorPage)) {
                 ErrorPage err = new ErrorPage(this, this, theme,
-                        getTransientTopInsetPx(), t.getMessage(), null);
+                        getTransientTopInsetPx(),
+                        ErrorRetryView.formatThrowable(page.getClass().getSimpleName(), t),
+                        null);
                 router.push(err, createdPages);
                 currentPage = err;
                 swapPageView(err.onCreateView(), TRANSITION_NONE, 1);
@@ -2565,12 +2567,6 @@ public final class HarpyActivity extends Activity
     @Override
     public void onArticleReaderBack() {
         closeTransient();
-    }
-
-    @Override
-    public void openArticleWebFallback(String url) {
-        if (url == null || url.trim().isEmpty()) return;
-        openTransient(new WebviewPage(this, this, theme, getTransientTopInsetPx(), url));
     }
 
     public void openLikers(TweetModel model) {
@@ -3903,18 +3899,6 @@ public final class HarpyActivity extends Activity
     }
 
     @Override
-    public void onOpenOriginal() {
-        Intent stockIntent = new Intent();
-        stockIntent.setComponent(new android.content.ComponentName(
-                getPackageName(), "com.x.android.main.MainActivity"));
-        try {
-            startActivity(stockIntent);
-        } catch (Throwable t) {
-            android.util.Log.w("F4THarpy", "open original X failed", t);
-        }
-    }
-
-    @Override
     public void onLogout() {
         dismissTabletDrawer();
         HarpyToast.show(this, theme,
@@ -4508,12 +4492,6 @@ public final class HarpyActivity extends Activity
     @Override
     public void openArticleComposer(BackendTypes.ArticleEntityItem seed) {
         openTransient(new ArticleComposerPage(this, this, theme, getTransientTopInsetPx(), seed));
-    }
-
-    @Override
-    public void openArticleUrl(String url) {
-        if (url == null || url.trim().isEmpty()) return;
-        openTransient(new WebviewPage(this, this, theme, getTransientTopInsetPx(), url));
     }
 
     @Override

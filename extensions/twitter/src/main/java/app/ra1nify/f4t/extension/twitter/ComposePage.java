@@ -3169,74 +3169,9 @@ final class ComposePage implements HarpyPage, TweetCardView.Listener {
             return;
         }
 
-        // Fallback when HarpyBackend is not yet installed.
-        if (!currentQuoteUrl.isEmpty()) {
-            String quoteUrl = currentQuoteUrl.trim();
-            if (!text.contains(quoteUrl)) {
-                text = text.trim().isEmpty() ? quoteUrl : text.trim() + "\n" + quoteUrl;
-            }
-        } else if (currentReplyToId > 0L && parentOrQuote != null
-                && parentOrQuote.authorHandle != null && !parentOrQuote.authorHandle.isEmpty()) {
-            String mention = "@" + parentOrQuote.authorHandle;
-            if (!text.toLowerCase(Locale.ROOT).contains(mention.toLowerCase(Locale.ROOT))) {
-                text = mention + " " + text.trim();
-            }
-        }
-
-        Intent intent;
-        if (mediaUris.isEmpty()) {
-            intent = new Intent(Intent.ACTION_SEND);
-            intent.setType("text/plain");
-            intent.putExtra(Intent.EXTRA_TEXT, text);
-        } else if (mediaUris.size() == 1) {
-            intent = new Intent(Intent.ACTION_SEND);
-            intent.setType(hasKind(MEDIA_VIDEO) ? "video/*" : "image/*");
-            intent.putExtra(Intent.EXTRA_TEXT, text);
-            intent.putExtra(Intent.EXTRA_STREAM, mediaUris.get(0));
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try {
-                intent.setClipData(ClipData.newUri(
-                        activity.getContentResolver(), "media", mediaUris.get(0)));
-            } catch (Throwable ignored) {
-            }
-        } else {
-            intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
-            intent.setType(hasKind(MEDIA_VIDEO) ? "video/*" : "image/*");
-            intent.putExtra(Intent.EXTRA_TEXT, text);
-            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM,
-                    new ArrayList<>(mediaUris));
-            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            try {
-                ClipData clip = ClipData.newUri(activity.getContentResolver(),
-                        "media", mediaUris.get(0));
-                for (int i = 1; i < mediaUris.size(); i++) {
-                    clip.addItem(new ClipData.Item(mediaUris.get(i)));
-                }
-                intent.setClipData(clip);
-            } catch (Throwable ignored) {
-            }
-        }
-        intent.setPackage("com.twitter.android");
-        try {
-            activity.startActivity(intent);
-        } catch (Throwable ignored) {
-            try {
-                ClipboardManager clipboard = (ClipboardManager) activity
-                        .getSystemService(Context.CLIPBOARD_SERVICE);
-                if (clipboard != null) {
-                    clipboard.setPrimaryClip(ClipData.newPlainText("tweet text", text));
-                }
-            } catch (Throwable ignoredClipboard) {
-            }
-            NavIntents.openComposer(activity);
-            HarpyToast.show(activity, theme,
-                    HarpyI18n.t("compose.text_copied",
-                            "text copied \u2014 paste in X to post"),
-                    true);
-            return;
-        }
-        clearDraft();
-        host.onComposeClose();
+        HarpyToast.show(activity, theme,
+                HarpyI18n.t("compose.backend_not_ready", "posting backend is not ready yet"),
+                true);
     }
 
     private void sendViaHarpyBackend(final String text, final List<String> activePollChoices) {
