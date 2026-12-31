@@ -33,14 +33,7 @@ import java.util.Locale;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Self-drawn settings hub with in-page theme, display, media and general subpages.
- * Structure follows harpy_ref vol 01/11/18: hub ExpansionCards (tweet /
- * appearance / other), ThemeCard gradient rows, display preview card + font
- * slider, tri-state media radios, home-app-bar expansion card. F4T extension
- * rows (hide promoted, account & security, setup guide, about, customize
- * tabs, open original X) are kept at the end of their host sections.
- */
+/** Settings hub with theme, display, media, general, language, and account sections. */
 final class SettingsPage implements HarpyPage {
 
     interface Host {
@@ -2140,7 +2133,7 @@ final class SettingsPage implements HarpyPage {
                 });
     }
 
-    // ---- Account (F4T extension, host-managed) ----
+    // ---- Account ----
 
     private SettingsAccountSection getAccountSection() {
         if (accountSection == null) {

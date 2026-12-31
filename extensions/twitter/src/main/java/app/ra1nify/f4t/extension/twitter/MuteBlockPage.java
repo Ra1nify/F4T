@@ -25,10 +25,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Settings page listing the active account's blocked accounts, muted accounts
- * or muted keywords. Tabs: Blocked / Muted / Keywords.
- */
+/** Blocked accounts, muted accounts, and muted keywords settings page. */
 final class MuteBlockPage implements HarpyPage {
 
     interface Host {
@@ -60,8 +57,7 @@ final class MuteBlockPage implements HarpyPage {
     private static final String DEFAULT_MUTE_OPTIONS = "none";
     private static final String DEFAULT_DURATION = "";
 
-    // Wire values mirror com.x.models.p5 (surfaces), n5 (options) and
-    // com.x.settings.privacy.muteandblock.mutedwords.b0 (duration millis).
+    // Mute API wire values for surfaces, options, and duration.
     private static final String SURFACE_HOME = "home_timeline";
     private static final String SURFACE_NOTIFICATIONS = "notifications";
     private static final String SURFACE_REPLIES = "tweet_replies";

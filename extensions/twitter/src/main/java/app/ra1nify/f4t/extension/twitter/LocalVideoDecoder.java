@@ -17,15 +17,7 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * In-process local video playback. Framework MediaPlayer/MediaExtractor
- * delegate parsing to mediaserver-side stagefright extractors, which reject
- * app-private files on some OEM builds (zero tracks / MEDIA_ERROR_UNKNOWN).
- * This engine stays in-process like ExoPlayer: first try MediaExtractor over
- * a MediaDataSource backed by our own file reads, then fall back to a minimal
- * built-in MP4 demuxer (byte-array box/sample-table walk) feeding MediaCodec
- * directly. Video track only; audio is not decoded.
- */
+/** In-process local video decoder using MediaExtractor and MediaCodec. */
 final class LocalVideoDecoder {
 
     interface Listener {
@@ -105,7 +97,7 @@ final class LocalVideoDecoder {
             Thread thread = new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    // Open, demux, configure, and drive MediaCodec strictly off the UI thread.
+                    // Decode video off the UI thread.
                     SampleSource source = null;
                     try {
                         source = ExtractorSource.open(file);
@@ -218,7 +210,7 @@ final class LocalVideoDecoder {
         try {
             while (!handle.stopped) {
                 if (handle.paused) {
-                    // Re-anchor on resume so paused time never triggers catch-up fast-forward.
+                    // Re-anchor clock on resume.
                     clockAnchored = false;
                     sleepQuiet(20L);
                     continue;
@@ -284,7 +276,7 @@ final class LocalVideoDecoder {
                         } else {
                             long targetNs = clockBaseNs + (ptsUs - clockBasePtsUs) * 1000L;
                             long waitNs = targetNs - nowNs;
-                            // Wait in short slices so pause/seek/stop stay responsive.
+                            // Wait in short slices.
                             while (waitNs > 2_000_000L && !handle.stopped
                                     && handle.pendingSeekUs < 0L) {
                                 if (handle.paused) {
@@ -307,7 +299,7 @@ final class LocalVideoDecoder {
                                 }
                                 waitNs = targetNs - System.nanoTime();
                             }
-                            // Re-anchor if badly behind wall clock (avoid fast-forward bursts).
+                            // Re-anchor when behind wall clock.
                             if (waitNs < -250_000_000L && clockAnchored) {
                                 clockBasePtsUs = ptsUs;
                                 clockBaseNs = System.nanoTime();
@@ -903,7 +895,7 @@ final class LocalVideoDecoder {
             int idx = 0;
             for (int i = 0; i < count && at + 8 <= end; i++) {
                 long runCount = u32(data, (int) at);
-                // ISO BMFF ctts v0 (uint32) and v1 (int32) are both 8 bytes per entry.
+                // ctts v0/v1 entries are 8 bytes each.
                 long off = version == 1 ? i32(data, (int) at + 4) : u32(data, (int) at + 4);
                 at += 8;
                 for (long k = 0; k < runCount && idx < sampleCount; k++) {

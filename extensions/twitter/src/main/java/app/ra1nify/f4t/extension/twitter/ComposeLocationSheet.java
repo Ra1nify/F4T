@@ -34,10 +34,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Harpy bottom sheet overlay for searching and selecting a post location via
- * {@link BackendServices.ComposeService#searchPlaces}.
- */
+/** Bottom sheet for searching and selecting a post location. */
 final class ComposeLocationSheet {
 
     interface Listener {

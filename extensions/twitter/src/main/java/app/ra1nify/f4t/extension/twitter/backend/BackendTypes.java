@@ -5,10 +5,7 @@ import app.ra1nify.f4t.extension.twitter.UserModel;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Pure, host-agnostic DTOs and callback contracts shared between the Harpy UI shell
- * and any backend implementation (Stock X wrapper, mock, or future API backend).
- */
+/** Host-agnostic DTOs and callback contracts. */
 public final class BackendTypes {
 
     private BackendTypes() {
@@ -167,11 +164,11 @@ public final class BackendTypes {
         public final String query;
         public final String domainContext;
         public final String metaDescription;
-        /** True when the host marks this as an AI trend (TimelineTrendFragment). */
+        /** Whether the trend is an AI trend. */
         public boolean aiTrend;
-        /** Host trend rest id when available. */
+        /** Trend rest id. */
         public String trendId = "";
-        /** Landing timeline id for topic/AI trend pages, when available. */
+        /** Landing timeline id. */
         public String landingTimelineId = "";
 
         public TrendItem(String name, String query, String domainContext, String metaDescription) {
@@ -298,7 +295,7 @@ public final class BackendTypes {
         public boolean possiblySensitive;
     }
 
-    /** Per-media metadata sent with CreatePost/CreateNotePost. */
+    /** Per-media metadata for post creation. */
     public static final class MediaEntitySpec {
         public String mediaId = "";
         public java.util.List<String> taggedUserIds = new java.util.ArrayList<String>();
@@ -478,7 +475,7 @@ public final class BackendTypes {
         }
     }
 
-    /** Link safety warning emitted for suspicious DM URLs. */
+    /** Link safety warning for DM URLs. */
     public static final class DmLinkWarning {
         public static final String REASON_LISTED = "listed_domain";
         public static final String REASON_UNRECOGNIZED = "unrecognized_host";

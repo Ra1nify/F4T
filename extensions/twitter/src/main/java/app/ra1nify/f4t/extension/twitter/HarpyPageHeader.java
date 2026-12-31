@@ -9,11 +9,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/**
- * Standard centered top header bar shared across secondary Harpy pages.
- * Keeps a 56dp minimum height, 44dp leading back button, symmetrically padded centered
- * 20sp Comfortaa Light title, and an optional trailing action container.
- */
+/** Standard header bar for secondary pages. */
 final class HarpyPageHeader {
 
     static final class Parts {
@@ -32,7 +28,7 @@ final class HarpyPageHeader {
             this.endActions = endActions;
         }
 
-        /** Sets symmetric horizontal padding on the title so centered text clears end actions. */
+        /** Sets symmetric title padding. */
         void setEndActionWidthDp(int widthDp) {
             if (titleView == null) return;
             int pad = HarpySpacing.dp(activity, Math.max(48, widthDp));

@@ -25,11 +25,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.ExploreTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Self-drawn Explore page backed by the existing Explore + TimelineById GraphQL ops.
- * Server-side segmented timelines render as tabs; each tab timeline renders trends
- * and tweet cards, with honest loading/error/empty states and an X fallback.
- */
+/** Explore page with segmented tabs, trends, topics, and sports leagues. */
 final class ExplorePage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -77,7 +73,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
     private int feedGeneration;
     private String tabsError = "";
     private String feedError = "";
-    // AI trend / topic landing overlay (null title = inactive).
+    // AI trend or topic landing overlay.
     private BackendTypes.TrendItem landingTrend;
     private String landingTitle = "";
     private ExploreTypes.ExploreFeed landingFeed;
@@ -85,7 +81,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
     private boolean landingLoading;
     private boolean landingIsSports;
     private int landingGeneration;
-    // Sports leagues row (SportsHubBySportQuery), independent of tab feeds.
+    // Sports leagues row.
     private final List<ExploreTypes.SportsLeagueItem> sportsLeagues = new ArrayList<>();
     private boolean sportsLoading;
     private int sportsGeneration;
@@ -455,8 +451,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                         });
                     }
                 };
-        // News segments may be page ids: try the plain timeline first, and only
-        // fall back to the GetTopicPage chain when it yields no content at all.
+        // Try timeline id first, then GetTopicPage.
         if (isNewsTab(tab)) {
             HarpyBackend.get().search().fetchExploreTimeline(tab.timelineId, null,
                     new BackendTypes.Callback<ExploreTypes.ExploreFeed>() {
@@ -498,7 +493,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
     private void loadMore() {
         final ExploreTypes.ExploreTab tab = activeTab();
         if (tab == null || loadingMore || loadingFeed || destroyed) return;
-        // Topic-page chain has no cursor pagination in Harpy.
+        // Topic page has no cursor pagination.
         if (isNewsTab(tab)) return;
         final ExploreTypes.ExploreFeed current = feedByTab.get(tab.id);
         if (current == null || current.bottomCursor == null || current.bottomCursor.isEmpty()) {
@@ -933,7 +928,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                             public void run() {
                                 if (destroyed || gen != sportsGeneration) return;
                                 sportsLoading = false;
-                                // Sports row is optional: stay hidden on failure.
+                                // Hide sports row on failure.
                             }
                         });
                     }

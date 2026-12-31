@@ -24,13 +24,7 @@ import java.util.Set;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Bottom-sheet action menu opened by the tweet card "more" button.
- *
- * A full-screen overlay is attached to the activity decor view: a dim scrim plus a
- * bottom panel that slides up. Any selection, scrim tap or dismiss reverses the
- * entrance quickly and then detaches the overlay.
- */
+/** Bottom-sheet actions for a tweet card. */
 final class TweetActionsSheet {
 
     interface Listener {
@@ -54,7 +48,7 @@ final class TweetActionsSheet {
 
     private static final String OVERLAY_TAG = "f4t_tweet_actions_sheet";
     private static final int SCRIM_COLOR = 0x99000000;
-    // TweetModel has no highlighted flag; remember toggles this session.
+    // Session-local highlighted tweet ids.
     private static final Set<Long> HIGHLIGHTED_TWEETS =
             Collections.synchronizedSet(new HashSet<Long>());
 
@@ -752,7 +746,7 @@ final class TweetActionsSheet {
 
     private void hidePostLocally() {
         FilterState.hideTweet(activity, model.tweetId);
-        // Best-effort negative feedback alongside instant local hide.
+        // Send negative feedback and hide tweet locally.
         if (HarpyBackend.isReady() && HarpyBackend.get().tweets() != null
                 && (hasText(model.notInterestedFeedbackEncoded)
                 || hasText(model.notInterestedFeedbackUrl)

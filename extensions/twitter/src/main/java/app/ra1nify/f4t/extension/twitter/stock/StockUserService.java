@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
 
+/** User backend using GraphQL user operations. */
 final class StockUserService implements BackendServices.UserService {
 
     private static final String MUTED_KEYWORDS_LIST_URL =
@@ -302,7 +303,7 @@ final class StockUserService implements BackendServices.UserService {
                     StockHttpJsonEngine.postError(callback, StockHttpJsonEngine.toBackendError(res));
                     return;
                 }
-                // Extract the inner timeline.id for the matching segment tab in UrpPageFragment.
+                // Extracts the timeline id for the matching segment.
                 String timelineId = StockHarpyBackend.extractConnectionTimelineId(res.json, targetSegmentId);
                 if (timelineId.isEmpty()) {
                     if (StockHarpyBackend.hasGraphqlErrors(res.json)) {

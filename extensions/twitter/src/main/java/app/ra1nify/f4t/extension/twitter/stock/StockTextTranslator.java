@@ -11,10 +11,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Free, zero-API-key text translation providers running off the UI thread.
- * Supports Google Translate (gtx), Microsoft Edge Translator, and Lingva mirrors.
- */
+/** Text translation providers running off the UI thread. */
 final class StockTextTranslator {
 
     private static final String EDGE_AUTH_URL = "https://edge.microsoft.com/translate/auth";

@@ -28,11 +28,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Communities home surface with three capsule sub-tabs:
- * Feed (COMMUNITIES_HOME), Explore (topics + ranked/topic feed + popular communities),
- * and Joined (paginated community cards).
- */
+/** Communities page with Feed, Explore, and Joined tabs. */
 final class CommunitiesPage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -95,7 +91,7 @@ final class CommunitiesPage implements HarpyPage, TweetCardView.Listener {
     private ImageView searchButton;
     private ImageView refreshButton;
 
-    // Explore-only inline header (topic chips + collapsible popular communities strip).
+    // Explore header with topics and popular communities.
     private LinearLayout exploreHeaderContainer;
     private LinearLayout topicsChipRow;
     private LinearLayout popularSection;

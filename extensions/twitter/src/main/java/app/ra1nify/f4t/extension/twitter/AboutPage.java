@@ -12,12 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/**
- * Project About page, aligned with the upstream About layout (vol 26 section 2.2):
- * free-standing wordmark + feather brand header, one grouped info card
- * (version / GitHub links), licenses subpage, privacy row, original X fallback.
- * Donation rows from upstream are intentionally omitted (no monetization).
- */
+/** About page: app info, links, licenses, and privacy policy. */
 final class AboutPage implements HarpyPage {
 
     interface Host {

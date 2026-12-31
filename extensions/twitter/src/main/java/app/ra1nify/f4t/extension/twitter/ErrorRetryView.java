@@ -13,10 +13,7 @@ import android.widget.TextView;
 
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Reusable Harpy error state view with a centered message, optional selectable diagnostic
- * detail box, copy-error button, and an accent retry pill.
- */
+/** Error view with message, diagnostic details, copy button, and retry action. */
 final class ErrorRetryView extends LinearLayout {
 
     private HarpyTheme theme;

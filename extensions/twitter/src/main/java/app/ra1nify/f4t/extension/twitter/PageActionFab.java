@@ -11,10 +11,7 @@ import android.widget.ImageView;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Expandable floating action button rendering the current page's PageAction list.
- * Owned by HarpyActivity; pages never touch it directly.
- */
+/** Expandable floating action button for page actions. */
 final class PageActionFab {
 
     private static volatile PageActionFab active;

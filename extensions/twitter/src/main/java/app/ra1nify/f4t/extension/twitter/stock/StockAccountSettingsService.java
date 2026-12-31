@@ -15,9 +15,7 @@ import java.util.Map;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Stock X account settings & static security service backed by StockHttpJsonEngine.
- */
+/** Account settings and security service backed by StockHttpJsonEngine. */
 final class StockAccountSettingsService implements BackendServices.AccountSettingsService {
 
     private static final String ACCOUNT_SETTINGS_URL =

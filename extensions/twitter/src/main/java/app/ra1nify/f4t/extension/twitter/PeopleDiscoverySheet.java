@@ -22,10 +22,7 @@ import java.util.Set;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * People Discovery sheet: recommended users (from Explore timeline user entries)
- * with quick follow/unfollow. Rows open the profile via the host callback.
- */
+/** Suggested users sheet with follow actions. */
 public final class PeopleDiscoverySheet {
 
     public interface Callbacks {

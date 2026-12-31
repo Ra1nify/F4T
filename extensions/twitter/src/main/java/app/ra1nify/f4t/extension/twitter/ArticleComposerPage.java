@@ -40,10 +40,7 @@ import java.util.concurrent.Executors;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Harpy block-based Article editor supporting title editing, cover image upload/removal,
- * DraftJS block authoring, draft persistence, and publishing with promo post options.
- */
+/** Article editor: title, cover, blocks, drafts, and publishing. */
 final class ArticleComposerPage implements HarpyPage {
 
     interface Host {
@@ -712,7 +709,7 @@ final class ArticleComposerPage implements HarpyPage {
         handleActivityResult(requestCode, resultCode, data);
     }
 
-    /** Handles REQUEST_PICK_COVER results and returns true if this page consumed the request. */
+    /** Handles cover pick results. */
     boolean handleActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_PICK_COVER) return false;
         if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {

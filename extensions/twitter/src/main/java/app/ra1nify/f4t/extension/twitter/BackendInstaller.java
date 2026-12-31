@@ -1,9 +1,6 @@
 package app.ra1nify.f4t.extension.twitter;
 
-/**
- * Installs the stock backend provider once the host supplies an active account.
- * Kept separate from HarpyAccount so account resolution stays host-light.
- */
+/** Installs the stock backend provider after account capture. */
 final class BackendInstaller {
 
     private static final String TAG = "F4THarpy";
@@ -20,7 +17,7 @@ final class BackendInstaller {
     private BackendInstaller() {
     }
 
-    /** Loads patch-emitted host class specs and wires app-scoped stock contexts. */
+    /** Loads host class specs and wires app-scoped stock contexts. */
     static void bootstrap(android.content.Context context) {
         android.content.Context appCtx = null;
         if (context != null) {
@@ -954,8 +951,7 @@ final class BackendInstaller {
                                     }
                                     return;
                                 }
-                                // Refresh the local store on success so the inbox drops
-                                // (or regains) the archived row without a manual sync.
+                                // Refresh local store after archive update.
                                 final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> wrapped =
                                         new app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean>() {
                                             @Override
@@ -1012,7 +1008,7 @@ final class BackendInstaller {
                                                     callback.onSuccess(Boolean.TRUE);
                                                     return;
                                                 }
-                                                // Fall back to GraphQL only if host XChat graph is unavailable.
+                                                // GraphQL fallback path.
                                                 if (!"graph_unavailable".equals(detail)
                                                         && !"remove_members_unavailable".equals(detail)) {
                                                     callback.onError(app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(

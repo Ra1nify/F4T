@@ -7,13 +7,7 @@ import android.widget.FrameLayout;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Right-hand detail column used by tablet two-pane layouts.
- *
- * Keeps a small stack of {@link TweetDetailPage} instances while the primary list
- * stays visible on the left. Back pops nested details first and closes the root last;
- * width migrations move the stack between this column and full-page transient pages.
- */
+/** Right-hand detail column for tablet two-pane layouts. */
 final class HarpyDetailHost {
 
     interface Host {
@@ -306,10 +300,7 @@ final class HarpyDetailHost {
         if (container != null) container.removeAllViews();
     }
 
-    /**
-     * Detaches every stacked detail page so the caller can promote them into the
-     * full-page transient stack when the window becomes too narrow for two-pane.
-     */
+    /** Detaches stacked detail pages for transfer to the transient stack. */
     List<TweetDetailPage> detachAllAsPages() {
         List<TweetDetailPage> pages = new ArrayList<>(stack);
         for (TweetDetailPage page : pages) {
@@ -327,10 +318,7 @@ final class HarpyDetailHost {
         return pages;
     }
 
-    /**
-     * Adopts existing detail pages (e.g. full-page detail transients when widening)
-     * without rebuilding them, preserving their loaded content and scroll position.
-     */
+    /** Adopts existing detail pages into the column. */
     void adoptPages(List<TweetDetailPage> pages) {
         if (pages == null || pages.isEmpty()) return;
         destroyPages();

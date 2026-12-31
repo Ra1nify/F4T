@@ -25,11 +25,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * XChat key backup, Juicebox PIN / recovery-code unlock, and verification overview.
- * Drives the host {@code com.x.dms.mi.v(pin, cont)} recovery flow through {@code HarpyBackend}
- * without ever persisting or logging secrets.
- */
+/** XChat key backup, recovery, and verification page. */
 final class XChatKeySecurityPage implements HarpyPage {
 
     interface Host {
@@ -444,14 +440,12 @@ final class XChatKeySecurityPage implements HarpyPage {
             contentContainer.addView(buildCreatePasscodeCard(), cardParams(dp(12)));
         }
 
-        // 2c. Forgot-passcode reset card: invalidates the server backup, then
-        // re-registers this device's keys under a new passcode (stock forgot flow).
+        // Reset passcode and re-register device keys.
         if (backupRegistered || needsRecovery) {
             contentContainer.addView(buildResetPasscodeCard(), cardParams(dp(12)));
         }
 
-        // 2d. Delete local keys: only while a server backup is registered, so the
-        // locked state stays recoverable via PIN unlock above.
+        // Delete local keys when a server backup exists.
         if (backupRegistered) {
             contentContainer.addView(buildDeleteKeysCard(), cardParams(dp(12)));
         }
@@ -515,7 +509,7 @@ final class XChatKeySecurityPage implements HarpyPage {
     private void submitRecovery() {
         if (recovering || pinInput == null || !HarpyBackend.isInstalled()) return;
         String secret = pinInput.getText() != null ? pinInput.getText().toString().trim() : "";
-        // Immediately wipe input field regardless of outcome.
+        // Clear input field after submit.
         pinInput.setText("");
         if (secret.isEmpty()) return;
         recovering = true;

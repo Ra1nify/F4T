@@ -8,10 +8,7 @@ import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Parsed view of a host UrtNotification (com.x.models.timelines.items.g0) item
- * captured from the NOTIFICATIONS timeline stream.
- */
+/** Parsed notification model. */
 final class NotificationModel {
 
     String sortIndex = "";
@@ -118,14 +115,14 @@ final class NotificationModel {
         return model;
     }
 
-    // Keeps the row readable when the host gave no message/context text.
+    // Default label when message and context are empty.
     private void applyFallbackLabel() {
         if (message.isEmpty() && contextText.isEmpty()) {
             message = HarpyI18n.t("notif.new_activity", "new activity");
         }
     }
 
-    /** Returns a stable key for the newest item in a NOTIFICATIONS stream, or "". */
+    /** Returns key for newest notification. */
     static String latestKey(List<Object> items) {
         if (items == null || items.isEmpty()) return "";
         for (Object item : items) {

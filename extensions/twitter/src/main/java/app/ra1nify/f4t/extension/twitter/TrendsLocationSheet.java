@@ -21,10 +21,7 @@ import android.widget.TextView;
 
 import java.util.Locale;
 
-/**
- * Centered searchable modal dialog for picking the trends WOEID location
- * (matches Harpy TrendsLocationSelectionDialog, slice t02-18 / t02-22).
- */
+/** Trends location picker dialog. */
 final class TrendsLocationSheet {
 
     interface Listener {

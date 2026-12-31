@@ -13,10 +13,7 @@ import android.widget.TextView;
 
 import java.io.InputStream;
 
-/**
- * Three-step first-launch setup wizard: Welcome -> Appearance -> Finish.
- * Omits upstream API key and Pro steps (not applicable in parasitic host mode).
- */
+/** First-launch setup wizard. */
 final class SetupPage implements HarpyPage {
 
     interface Host {

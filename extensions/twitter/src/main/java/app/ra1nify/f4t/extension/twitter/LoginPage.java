@@ -12,11 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/**
- * Harpy-themed sign-in handoff screen. Delegates authentication directly to the
- * host X login flow (Jetfuel) so recent logins, 2FA, passkeys, and verification
- * steps work natively, then returns to Harpy automatically.
- */
+/** Sign-in handoff screen that launches host X login. */
 final class LoginPage {
 
     interface Host {

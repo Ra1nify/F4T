@@ -30,11 +30,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Self-drawn UserSearchPage (Harpy vol 17):
- * SearchAppBar (back + ClearableTextField, autofocus=true, no right action button),
- * SEARCH_PEOPLE stream consumption via LegacyUserCardView, and shimmer placeholders.
- */
+/** User search page with query bar, suggestions, and results. */
 final class UserSearchPage implements HarpyPage, LegacyUserCardView.Listener {
 
     interface Host {
@@ -100,7 +96,7 @@ final class UserSearchPage implements HarpyPage, LegacyUserCardView.Listener {
             submitQuery(currentQuery);
         } else {
             showRecentInitial();
-            // Spec: UserSearchPage ClearableTextField has autofocus=true.
+            // Autofocus the search field.
             if (editText != null) {
                 editText.post(new Runnable() {
                     @Override
@@ -237,7 +233,7 @@ final class UserSearchPage implements HarpyPage, LegacyUserCardView.Listener {
 
         editText = new EditText(activity);
         editText.setBackground(null);
-        // Spec: no hint on SearchAppBar ClearableTextField.
+        // Search field without hint text.
         editText.setSingleLine(true);
         editText.setInputType(InputType.TYPE_CLASS_TEXT);
         editText.setImeOptions(EditorInfo.IME_ACTION_SEARCH);

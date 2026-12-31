@@ -24,10 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
 
-/**
- * Lossless JSON parser converting Stock X GraphQL and REST JSONObject responses
- * into clean Harpy DTOs. Replaces Apollo Data.toString() regex scraping.
- */
+/** Parses GraphQL and REST JSON responses into Harpy DTOs. */
 public final class TwitterJsonParser {
 
     private TwitterJsonParser() {
@@ -132,7 +129,7 @@ public final class TwitterJsonParser {
             m.blocking = persp.optBoolean("blocking", false);
             m.blockedBy = persp.optBoolean("blocked_by", false);
         }
-        // GraphqlUser legacy.want_retweets (host default true when absent).
+        // Reads legacy.want_retweets.
         if (legacy != null && legacy.has("want_retweets")) {
             m.wantRetweets = legacy.optBoolean("want_retweets", true);
         }
@@ -157,7 +154,7 @@ public final class TwitterJsonParser {
         JSONObject t = unwrapTweet(rawObj);
         if (t == null) return null;
 
-        // Handle Retweet wrapper (repostedStatusResults / retweeted_status_results).
+        // Handle retweet wrapper.
         String retweeterName = "";
         String retweeterHandle = "";
         JSONObject legacy = t.optJSONObject("legacy");
@@ -211,7 +208,7 @@ public final class TwitterJsonParser {
             model.authorProtected = author.isProtected;
         }
 
-        // Details & Text (prefer note_tweet long text when present)
+        // Text and detail entities.
         JSONObject details = t.optJSONObject("details");
         String fullText = "";
         JSONArray noteUrlEntities = null;
@@ -260,7 +257,7 @@ public final class TwitterJsonParser {
             model.viewCount = parseLongOrDefault(optStringSafe(views, "count"), -1L);
         }
 
-        // Article attachment (12.53 GraphqlCanonicalPost.article.results)
+        // Article attachment.
         JSONObject article = t.optJSONObject("article");
         JSONObject articleResult = article != null
                 ? article.optJSONObject("article_results") : null;
@@ -274,7 +271,7 @@ public final class TwitterJsonParser {
             if (model.articleCoverUrl == null) model.articleCoverUrl = "";
         }
 
-        // Community Notes (12.53 GraphqlBirdwatchPivot)
+        // Community note.
         JSONObject bw = t.optJSONObject("birdwatch_pivot");
         if (bw == null && rawObj != null) bw = rawObj.optJSONObject("birdwatch_pivot");
         if (bw != null) {
@@ -297,7 +294,7 @@ public final class TwitterJsonParser {
             }
         }
 
-        // Perspective
+        // Parse perspective flags.
         JSONObject persp = t.optJSONObject("perspective");
         if (persp != null) {
             model.liked = persp.optBoolean("favorited", false);
@@ -469,7 +466,7 @@ public final class TwitterJsonParser {
             }
         }
 
-        // Legacy / REST entity fallback (type + media_url_https + video_info).
+        // Parse media entities.
         String legacyUrl = optStringSafe(me, "media_url_https");
         String legacyType = optStringSafe(me, "type");
         if (legacyUrl.isEmpty() && legacyType.isEmpty()) return null;
@@ -543,8 +540,7 @@ public final class TwitterJsonParser {
         }
         if (mp4s.isEmpty()) return fallbackUrl;
         if (preferLowest) {
-            // Autoplay GIFs take the smallest mp4 (official-client behavior):
-            // first frame shows immediately and loop restarts stay cheap.
+            // Use smallest mp4 variant for autoplay GIFs.
             JSONObject lightest = null;
             int lightestBr = Integer.MAX_VALUE;
             for (JSONObject v : mp4s) {
@@ -978,8 +974,7 @@ public final class TwitterJsonParser {
         }
         ts = normalizeEpochMs(ts);
 
-        // Dedup by notification id, not target tweet id: distinct notifications
-        // may reference the same tweet and must all survive.
+        // Dedup notifications by notification id.
         String notifKey = !notifId.isEmpty() ? notifId
                 : (!entryId.isEmpty() ? ("entry:" + entryId) : "");
         if (!notifKey.isEmpty() && !seenNotifIds.add(notifKey)) return;
@@ -996,7 +991,7 @@ public final class TwitterJsonParser {
                 }
             }
         }
-        // Keep icon/url/target-only entries; only drop fully-empty rows.
+        // Drop fully empty rows.
         if (target == null && message.isEmpty() && context.isEmpty()
                 && icon.isEmpty() && url.isEmpty()) {
             return;
@@ -1005,7 +1000,7 @@ public final class TwitterJsonParser {
             target = new TweetModel();
             target.entryId = !entryId.isEmpty() ? entryId : ("notif-" + notifId);
         } else {
-            // Record only: a plain copy of this tweet must not reappear later.
+            // Record copied tweet ids.
             seenIds.add(target.tweetId);
         }
         if (message.isEmpty() && context.isEmpty()) {
@@ -1122,7 +1117,7 @@ public final class TwitterJsonParser {
         m.id = id;
         String name = optStringSafe(obj, "name");
         m.name = name.isEmpty() ? tr1("parser.list_fallback", "list") : name;
-        // XListFragment banners: banner_media_results, then custom/default.
+        // Parse list banner media.
         m.bannerUrl = firstNonEmpty(
                 extractCommunityBannerUrl(obj.optJSONObject("banner_media_results")),
                 extractCommunityBannerUrl(obj.optJSONObject("custom_banner_media_results")),
@@ -1280,8 +1275,7 @@ public final class TwitterJsonParser {
         }
     }
 
-    // TimelineTrendFragment (host 12.53): is_ai_trend plus url.apiTimelineUrl
-    // .urt_endpoint_options { timeline { id } request_params { key value } }.
+    // Parse trend timeline reference.
     private static void fillTrendIds(BackendTypes.TrendItem item, JSONObject obj) {
         if (item == null || obj == null) return;
         item.aiTrend = obj.optBoolean("is_ai_trend", false)
@@ -2191,8 +2185,7 @@ public final class TwitterJsonParser {
         return out;
     }
 
-    // PostTweetRequest fragment (host 12.53) flattened onto tweet_create_request;
-    // tolerate a nested on_post_tweet_request wrapper when present.
+    // Flatten PostTweetRequest and optional wrapper.
     private static JSONObject createRequestBody(JSONObject tcr) {
         if (tcr == null) return null;
         JSONObject nested = tcr.optJSONObject("on_post_tweet_request");
@@ -2238,7 +2231,7 @@ public final class TwitterJsonParser {
                 optStringSafe(place, "id"));
     }
 
-    // Conversation control wire shapes: string, {policy}/{mode}, or {_details.mode}.
+    // Parse conversation control wire shapes.
     private static String optConversationControlValue(JSONObject reqBody, JSONObject entry) {
         JSONObject[] sources = new JSONObject[]{reqBody, entry};
         for (int i = 0; i < sources.length; i++) {
@@ -2260,7 +2253,7 @@ public final class TwitterJsonParser {
         return "";
     }
 
-    // Direct possibly_sensitive flag; content_disclosure_options has no sensitivity field.
+    // Read possibly_sensitive flag.
     private static boolean optPossiblySensitiveValue(JSONObject reqBody, JSONObject entry) {
         JSONObject[] sources = new JSONObject[]{reqBody, entry};
         for (int i = 0; i < sources.length; i++) {
@@ -2382,7 +2375,7 @@ public final class TwitterJsonParser {
             if (id.isEmpty()) {
                 String rawId = optStringSafe(obj, "id");
                 if (!rawId.isEmpty() && !rawId.equals(optStringSafe(obj, "rest_id"))) {
-                    // Keep numeric media ids; skip non-numeric metadata ids.
+                    // Filter numeric media ids.
                     boolean digits = true;
                     for (int i = 0; i < rawId.length(); i++) {
                         if (!Character.isDigit(rawId.charAt(i))) {
@@ -2622,8 +2615,7 @@ public final class TwitterJsonParser {
         return trf1("parser.joined_fallback", "joined %s", date);
     }
 
-    // HarpyI18n is package-private in the parent package; reach it reflectively.
-    // Extension keep rules preserve these names; fall back to English on failure.
+    // Call package-private HarpyI18n reflectively.
     private static final java.lang.reflect.Method I18N_T = findI18nMethod("t",
             new Class<?>[]{String.class, String.class});
     private static final java.lang.reflect.Method I18N_TF = findI18nMethod("tf",
@@ -2872,7 +2864,7 @@ public final class TwitterJsonParser {
         return m;
     }
 
-    /** Parses a slice response containing items_results[] of communities + slice_info.next_cursor. */
+    /** Parses a communities slice response. */
     public static BackendTypes.PageResult<CommunityModel> parseCommunityPage(JSONObject root) {
         List<CommunityModel> items = new ArrayList<>();
         String nextCursor = "";
@@ -2997,7 +2989,7 @@ public final class TwitterJsonParser {
         return out;
     }
 
-    /** Parses GraphQL SearchPlaceName and legacy REST /1.1/geo/search.json responses. */
+    /** Parses SearchPlaceName and geo search responses. */
     public static List<BackendTypes.PlaceItem> parsePlaceItems(JSONObject root) {
         List<BackendTypes.PlaceItem> out = new ArrayList<>();
         if (root == null) return out;
@@ -3278,7 +3270,7 @@ public final class TwitterJsonParser {
         return XChatJsonParser.parseChatThemes(root);
     }
 
-    /** Parses XChat GraphQL mutation error_code; returns true when no error_code is present. */
+    /** Returns whether the mutation response has no error_code. */
     public static boolean isXChatMutationOk(JSONObject root, String fieldName) {
         return XChatJsonParser.isXChatMutationOk(root, fieldName);
     }

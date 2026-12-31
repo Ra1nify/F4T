@@ -23,10 +23,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Direct JSON HTTP engine running over Stock X's per-user signed OkHttp Call.Factory.
- * Eliminates Apollo generated-class reflection, Kotlin Continuation fakes, and toString() scraping.
- */
+/** JSON HTTP engine over the host signed OkHttp client. */
 public final class StockHttpJsonEngine {
 
     public static final class HttpJsonResult {
@@ -57,7 +54,7 @@ public final class StockHttpJsonEngine {
     private static final String TAG = "F4TStockP0";
     private static final String GRAPHQL_BASE = "https://api.x.com/graphql/";
     private static final String JSON_MEDIA_TYPE = "application/json; charset=utf-8";
-    // Must omit charset so com.x.oauth.d exact Content-Type check matches and signs form bodies.
+    // Send form body without charset.
     private static final String FORM_MEDIA_TYPE = "application/x-www-form-urlencoded";
     private static final ExecutorService POOL = Executors.newFixedThreadPool(4);
     /** Long-running work (uploads, downloads) keeps off the interactive pool. */
@@ -134,7 +131,7 @@ public final class StockHttpJsonEngine {
             return new BackendTypes.Error(BackendTypes.ErrorKind.RATE_LIMIT, res.code, apiCode, apiMsg);
         }
         if (res.code == 999) {
-            // X returns 999 for generic processing failures; keep it distinct from UNKNOWN.
+            // Map HTTP 999 separately from UNKNOWN.
             return new BackendTypes.Error(BackendTypes.ErrorKind.SERVER, res.code, apiCode, apiMsg);
         }
         if (res.code == 404) {
@@ -185,10 +182,7 @@ public final class StockHttpJsonEngine {
         }
     }
 
-    /**
-     * Read-only variant with up to 3 attempts on transient failures (connect
-     * timeouts, 429/5xx). Mutations must use {@link #executeGraphqlPost} directly.
-     */
+    /** Read-only GraphQL request with retries on transient failures. */
     public static HttpJsonResult executeGraphqlPostRead(long userId, String opKeyOrName,
                                                         JSONObject variables) {
         HttpJsonResult last = null;
@@ -680,7 +674,7 @@ public final class StockHttpJsonEngine {
         Object mediaType = mediaTypeCls.getMethod("parse", String.class).invoke(null, mediaTypeStr);
         Class<?> reqBodyCls = Class.forName("okhttp3.RequestBody", false, cl);
         if (FORM_MEDIA_TYPE.equals(mediaTypeStr)) {
-            // Use byte[] overload so OkHttp does not append "; charset=utf-8" via Internal.chooseCharset.
+            // Send byte body without charset.
             byte[] bytes = text.getBytes("UTF-8");
             return createByteRequestBody(reqBodyCls, mediaTypeCls, bytes, mediaType);
         }
@@ -707,10 +701,7 @@ public final class StockHttpJsonEngine {
         }
     }
 
-    /**
-     * Downloads binary media to {@code dest} using Stock X's signed OkHttpClient first,
-     * falling back to plain HttpURLConnection when no user transport exists or CDN rejects auth headers.
-     */
+    /** Downloads binary media to a file. */
     public static BackendTypes.BinaryDownloadResult downloadBinaryToFile(long userId, String url, File dest) {
         if (url == null || url.isEmpty() || dest == null) {
             return new BackendTypes.BinaryDownloadResult(0, "", 0L, "invalid args");
@@ -738,7 +729,7 @@ public final class StockHttpJsonEngine {
         return last.code != 0 ? last : fallback;
     }
 
-    /** The signed client (auth interceptors) only ever talks to X-owned hosts. */
+    /** Signed client only targets X-owned hosts. */
     private static boolean isSignedDownloadHost(String url) {
         try {
             String host = android.net.Uri.parse(url).getHost();
@@ -805,10 +796,7 @@ public final class StockHttpJsonEngine {
         }
     }
 
-    /**
-     * Blocking authenticated GET via an OkHttp Call.Factory (e.g. ton.twitter.com / ton.x.com
-     * DM media). Returns null on non-2xx, error, or body exceeding 25 MB.
-     */
+    /** Authenticated GET returning bytes, or null on failure. */
     public static byte[] fetchBytesViaOkHttp(Object callFactory, String url) {
         if (callFactory == null || url == null || url.isEmpty()) return null;
         final long maxBytes = 25L * 1024L * 1024L;
@@ -857,10 +845,7 @@ public final class StockHttpJsonEngine {
         }
     }
 
-    /**
-     * Blocking unsigned GET returning the response body bytes (public CDN assets
-     * and the Google-translate fallback). Background thread only; null on failure.
-     */
+    /** Unsigned GET returning bytes, or null on failure. */
     public static byte[] fetchUnsignedBytes(String url) {
         java.net.HttpURLConnection conn = null;
         java.io.InputStream in = null;
@@ -906,10 +891,7 @@ public final class StockHttpJsonEngine {
         }
     }
 
-    /**
-     * Blocking unsigned HTTP request (GET/POST) returning status code and UTF-8 body
-     * capped at 4 MB. Background thread only; never throws.
-     */
+    /** Unsigned HTTP request returning status and body. */
     public static UnsignedHttpResult executeUnsignedRequest(String url, String method,
                                                             String body,
                                                             Map<String, String> headers) {

@@ -31,13 +31,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Harpy-styled Direct Messages inbox & requests page (3to_design/02-dm-messages).
- *
- * Follows Harpy visual DNA: floating lowercase header with 44dp square action cards,
- * dual inbox/requests capsule cards, 12dp translucent ConversationCards, shimmer
- * loading, and an honest empty state with Open in X fallback until Phase 2 DM capture.
- */
+/** Direct Messages inbox and requests page. */
 final class MessagesPage implements HarpyPage {
 
     interface Host {
@@ -47,7 +41,7 @@ final class MessagesPage implements HarpyPage {
 
         void openKeySecurity();
 
-        /** True when the tablet split-pane inbox+chat layout should be used. */
+        /** Returns whether split-pane layout is enabled. */
         default boolean isTwoPaneEnabled() {
             return false;
         }
@@ -73,7 +67,7 @@ final class MessagesPage implements HarpyPage {
     private boolean loading = true;
     private boolean destroyed;
     private String loadErrorReason;
-    // Local-pref snapshots refreshed once per applyState pass (no per-item reads).
+    // Refresh local preference snapshots.
     private Set<String> pinnedSnapshot = new HashSet<>();
     private Set<String> mutedSnapshot = new HashSet<>();
     private Set<String> acceptedSnapshot = new HashSet<>();
@@ -514,9 +508,7 @@ final class MessagesPage implements HarpyPage {
                     @Override
                     public void onSuccess(MessagesModel.SecurityStatus status) {
                         if (destroyed || securityBanner == null || status == null) return;
-                        // Missing local keys alone is not a problem: many accounts never
-                        // enabled XChat E2EE. Only surface the banner when chats are
-                        // actually blocked waiting for a private key version.
+                        // Show banner when chats are blocked on a missing key.
                         if (status.blockedConversationCount <= 0) {
                             securityBanner.setVisibility(View.GONE);
                             return;
@@ -1354,7 +1346,7 @@ final class MessagesPage implements HarpyPage {
         newDmHolder[0] = dialog;
 
         final Runnable[] pendingSearch = new Runnable[1];
-        // Bumped per keystroke; callbacks from older generations are dropped.
+        // Invalidate callbacks on each keystroke.
         final int[] searchGeneration = new int[1];
         searchBox.addTextChangedListener(new android.text.TextWatcher() {
             @Override

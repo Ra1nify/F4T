@@ -20,10 +20,7 @@ import android.view.inputmethod.InputMethodManager;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Search landing page: search field, users/tweets entry cards, trends header
- * and an honest empty trends state. Search execution opens the host X screens.
- */
+/** Search landing page with query entry, trends, and history. */
 final class SearchPage implements HarpyPage {
 
     interface Host {

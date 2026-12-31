@@ -3,11 +3,7 @@ package app.ra1nify.f4t.extension.twitter;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Single source of truth for Settings hub rows, search entries and row anchors.
- * Hub cards and the search index are both derived from this list so entries never
- * drift apart again.
- */
+/** Settings hub rows, search entries, and anchors. */
 final class SettingsRegistry {
 
     enum Group {

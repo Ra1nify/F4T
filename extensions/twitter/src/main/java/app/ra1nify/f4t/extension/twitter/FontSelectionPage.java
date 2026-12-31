@@ -16,12 +16,7 @@ import android.widget.TextView;
 
 import java.util.Locale;
 
-/**
- * Font family picker for Settings -> Display (body font / display font).
- * Structure follows vol 26 section 3: info row, search filter, then the
- * built-in families, each rendered in its own typeface. Offline build only
- * ships the bundled families; no Google Fonts download happens here.
- */
+/** Font family picker for body and display fonts. */
 final class FontSelectionPage implements HarpyPage {
 
     interface Host {

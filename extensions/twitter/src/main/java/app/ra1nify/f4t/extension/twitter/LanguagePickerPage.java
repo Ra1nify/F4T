@@ -18,10 +18,7 @@ import android.widget.TextView;
 
 import java.util.Locale;
 
-/**
- * Translate target language picker containing System default plus Harpy's 104
- * kTranslateLanguages entries.
- */
+/** Translation target language picker. */
 final class LanguagePickerPage implements HarpyPage {
 
     interface Host {

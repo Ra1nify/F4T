@@ -13,27 +13,7 @@ private const val GROK_ASSISTANT_ACTIVITY =
     "ai.x.grok.voice.assistant.system.AssistantTrampolineActivity"
 private val GROK_QUERY_PACKAGES = listOf("ai.x.grok.bot", "ai.x.grok")
 
-/**
- * Removes stock entry points that Harpy fully replaces, keeping every stock surface
- * Harpy still needs as a fallback:
- *  - removed: the stock composer share target ([STOCK_COMPOSER_ACTIVITY] alias);
- *    external shares are re-pointed at HarpyActivity, whose ACTION_SEND handling
- *    opens the Harpy composer.
- *  - removed: Grok entry points (launcher shortcut, package-visibility queries,
- *    voice-assistant trampoline). Users who need Grok install the standalone
- *    Grok app themselves; Harpy intercepts grok deep links to offer the store.
- *    Grok voice *services* stay declared (runtime risk if the host starts them
- *    and they cannot resolve), and the Grok landing tab inside MainActivity
- *    stays (Compose destination, unreachable without stock-fallback sessions).
- *  - kept: MainActivity (host shell for the SPACES landing tab, account-security
- *    deep links and the stock-login fallback), XChatShareActivity (external share-to-DM
- *    is not replaced by Harpy), SwapAccountActivity / DirectOpenActivity (account and
- *    notification trampolines), and all payment/premium SDK activities.
- *
- * Stock landing destinations inside MainActivity (HOME/EXPLORE/NOTIFICATIONS/DM/
- * COMMUNITIES) are Compose destinations, not activities; trimming them is L2 nav
- * surgery on the Decompose tab graph and is intentionally not done here.
- */
+/** Removes stock entry points replaced by Harpy: composer share target and Grok entries. */
 @Suppress("unused")
 val shrinkStockUiPatch = patch(
     name = "Shrink Stock UI",
@@ -67,7 +47,7 @@ private fun shrinkStockManifest() {
             ?: throw PatchException("$SHRINK_MANIFEST declares no <application> element")
 
         // The stock composer share target is an <activity-alias> pointing at
-        // MainActivity in the 12.53 host manifest, not a plain <activity>.
+        // Stock composer alias in the host manifest.
         val composers = application.elements("activity").filter {
             it.attribute("android:name") == STOCK_COMPOSER_ACTIVITY
         }.toList() + application.elements("activity-alias").filter {
@@ -82,7 +62,7 @@ private fun shrinkStockManifest() {
         composers.single().remove()
         println("[twitter] manifest: removed stock composer activity $STOCK_COMPOSER_ACTIVITY")
 
-        // Grok package-visibility queries: host must no longer reach the Grok app.
+        // Remove Grok package-visibility queries.
         val queries = manifest.elements("queries").toList()
         if (queries.size != 1) {
             throw PatchException(

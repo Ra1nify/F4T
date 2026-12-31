@@ -47,14 +47,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * Self-drawn compose page (new tweet / reply / quote) per spec volume 16.
- *
- * Text-only posts go directly through the host GraphQL CreatePost mutation (native reply
- * and quote attachment). Media posts and direct-post failures fall back to the host share
- * intent; if that launch fails the draft text is copied to the clipboard instead of faking
- * success.
- */
+/** Compose page for posts, replies, quotes, threads, polls, and drafts. */
 final class ComposePage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -2987,7 +2980,7 @@ final class ComposePage implements HarpyPage, TweetCardView.Listener {
 
     // ---- text / counter / highlights ----
 
-    // Weighted count approximates Twitter rules: URLs 23, emoji clusters 2, light chars 1, rest 2 per UTF-16 unit.
+    // Weighted character count.
     static int weightedCount(String text) {
         if (text == null || text.isEmpty()) return 0;
         int urls = 0;
@@ -4693,7 +4686,7 @@ final class ComposePage implements HarpyPage, TweetCardView.Listener {
         }
     }
 
-    // ---- TweetCardView.Listener: parent card clicks stay neutralized ----
+    // ---- TweetCardView.Listener ----
 
     @Override
     public void onOpenTweet(TweetModel clicked) {

@@ -26,13 +26,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Harpy shell shown over the host main activity.
- *
- * Structure mirrors Harpy's HomePage: a full-screen page container (drawer page, timeline
- * pages, fallbacks and transient detail pages) with a floating capsule tab bar on top.
- * Items arrive through {@link HarpyEntry} captures of the host timeline state.
- */
+/** Main Harpy activity: page shell, navigation, and host wiring. */
 public final class HarpyActivity extends Activity
         implements TimelinePage.Host, TweetDetailPage.Host, DrawerPage.Host,
         UserProfilePage.Host, SettingsPage.Host, ComposePage.Host,
@@ -463,7 +457,7 @@ public final class HarpyActivity extends Activity
         navBarHeightPx = navBarHeight;
 
         pageHost = new FrameLayout(this);
-        // Capsule bar (top or bottom) floats over scroll content so hiding it leaves zero dead gap.
+        // Floating capsule tab bar.
         pageHost.setPadding(0, 0, 0, navBarHeight);
         contentSplitHost = new LinearLayout(this);
         contentSplitHost.setOrientation(LinearLayout.HORIZONTAL);
@@ -822,11 +816,7 @@ public final class HarpyActivity extends Activity
         }
     }
 
-    /**
-     * When a transcript ChatPage opened from the Messages tab (e.g. tablet rail width)
-     * widens into two-pane, move it into the Messages detail pane instead of leaving a
-     * full-content transient above the list.
-     */
+    /** Moves a transient chat page into the two-pane detail pane. */
     private boolean adoptTransientChatIntoTwoPane() {
         if (currentLayout == null || !currentLayout.canUseTwoPane()) return false;
         if (currentIndex != PAGE_MESSAGES
@@ -1259,8 +1249,7 @@ public final class HarpyActivity extends Activity
                     + next.heightDp + " tier=" + next.tier);
         }
         if (currentLayout != null && next.isTablet() != currentLayout.isTablet()) {
-            // Mobile/tablet shell trees differ (capsule bar vs sidebar, page top insets),
-            // so rebuild once while keeping the current page/settings section state.
+            // Rebuild shell for new layout while keeping page state.
             dismissTabletDrawer();
             recreate();
             overridePendingTransition(0, 0);
@@ -1531,7 +1520,7 @@ public final class HarpyActivity extends Activity
         imeLayoutListener = null;
     }
 
-    /** Dismisses the topmost f4t_* decor overlay (sheet/dialog/popup), if any. */
+    /** Dismisses the topmost overlay. */
     private boolean dismissTopOverlay() {
         return HarpyOverlays.dismissTop(this);
     }
@@ -3231,10 +3220,7 @@ public final class HarpyActivity extends Activity
         return floatingCompose;
     }
 
-    /**
-     * Sole owner of PageActionFab state. Recomputes actions from the currently
-     * visible page only; pages provide pure getters and never touch the fab.
-     */
+    /** Updates the page action FAB for the visible page. */
     void syncPageActionFab() {
         PageActionFab fab = pageActionFab;
         if (fab == null) return;
@@ -3402,7 +3388,7 @@ public final class HarpyActivity extends Activity
         return openLinksExternally;
     }
 
-    /** Routes clicked web links inside Harpy when X-native, or via WebView / external browser. */
+    /** Opens web links internally or externally. */
     void openWebLink(String url) {
         if (url == null || url.isEmpty()) return;
         if (openXUrlInternally(url)) return;
@@ -3773,7 +3759,7 @@ public final class HarpyActivity extends Activity
         if (slot < 0 || slot >= customThemes.size()) return;
         boolean wasCurrent = theme.index == index;
         customThemes.remove(slot);
-        // Reindex remaining customs so stored indices stay contiguous.
+        // Reindex custom tabs.
         List<HarpyTheme> kept = new ArrayList<>();
         for (int i = 0; i < customThemes.size(); i++) {
             HarpyTheme old = customThemes.get(i);
@@ -4332,7 +4318,7 @@ public final class HarpyActivity extends Activity
         RetweetPopup.show(anchor, theme, model, new RetweetPopup.Listener() {
             @Override
             public void onRetweetToggled(TweetModel clicked) {
-                // Card state updates inside RetweetPopup.
+                // Refresh cards after retweet state change.
             }
 
             @Override

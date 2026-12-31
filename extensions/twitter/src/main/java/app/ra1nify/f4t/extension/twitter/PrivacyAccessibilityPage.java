@@ -17,12 +17,7 @@ import java.util.Locale;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Privacy Center and Accessibility page. Account-level toggles live in
- * Settings -> Account & Safety, and display/media controls live in their
- * canonical Settings sections; this page keeps only unique local controls and
- * shortcuts so there is a single write path for every setting.
- */
+/** Privacy Center and accessibility settings page. */
 final class PrivacyAccessibilityPage implements HarpyPage {
 
     static final int MODE_PRIVACY = 0;
@@ -56,7 +51,7 @@ final class PrivacyAccessibilityPage implements HarpyPage {
     private HarpyPageHeader.Parts headerParts;
     private LinearLayout content;
 
-    // Accessibility state (local-only preferences)
+    // Accessibility preference state.
     private boolean highContrastMode;
     private boolean alwaysShowAltText = true;
     private boolean underlineLinks;

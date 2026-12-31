@@ -22,9 +22,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Pending follow requests list with per-row Accept / Deny actions and cursor paging.
- */
+/** Follow requests list with accept/deny actions and pagination. */
 final class FollowRequestsPage implements HarpyPage {
 
     interface Host {

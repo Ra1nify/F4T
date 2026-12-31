@@ -36,12 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Self-drawn CommunitySearchPage:
- * - Global community search when scopeCommunity is null.
- * - In-community post search with ranking pills and automatic hashtag extraction
- *   when scopeCommunity is provided.
- */
+/** Community search page for global and in-community queries. */
 final class CommunitySearchPage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {

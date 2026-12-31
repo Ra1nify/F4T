@@ -63,13 +63,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Harpy-styled real-time DM conversation view powered by host XChat (dmv2):
- *  - Live WebSocket / dm_entry updates without rebuilding the composer or losing focus;
- *  - Direct E2EE text, link, and local image/video/GIF sending via XChatBridge;
- *  - Rich message rendering: clickable URLs, E2EE media decryption & viewer, link cards,
- *    shared tweet cards, reply quotes, and reaction pills.
- */
+/** DM conversation page with XChat sync, E2EE media, and message rendering. */
 final class ChatPage implements HarpyPage {
 
     interface Host {
@@ -944,7 +938,7 @@ final class ChatPage implements HarpyPage {
         clearStagedMedia();
         updateSendState();
 
-        // Append optimistic message immediately for instant feedback.
+        // Append optimistic message.
         MessagesModel.Message optimistic = new MessagesModel.Message();
         optimistic.id = "local_" + System.currentTimeMillis();
         optimistic.text = text;
@@ -982,8 +976,7 @@ final class ChatPage implements HarpyPage {
                             public void run() {
                                 if (destroyed) return;
                                 sending = false;
-                                // Restore the full draft (text, staged media, reply
-                                // target) so a failed send loses nothing typed.
+                                // Restore draft after failed send.
                                 if (inputField != null && inputField.getText().length() == 0
                                         && !text.isEmpty()) {
                                     inputField.setText(text);
@@ -1274,7 +1267,7 @@ final class ChatPage implements HarpyPage {
 
         void setMessages(List<MessagesModel.Message> next) {
             messages.clear();
-            // Snapshot local sets once per pass instead of re-reading prefs per item.
+            // Snapshot local preference sets for this pass.
             Set<String> deletedIds = DmLocalPrefs.deletedMessageIdsSnapshot(
                     activity, conversation.conversationId);
             pinnedMessageIds = DmLocalPrefs.pinnedMessageIdsSnapshot(
@@ -1422,7 +1415,7 @@ final class ChatPage implements HarpyPage {
                 bubble.addView(replyBox, rlp);
             }
 
-            // 2. Text body with clickable URLs (respects local edited override)
+            // Text body with linkified URLs.
             String editedOverride = DmLocalPrefs.getEditedText(
                     activity, conversation.conversationId, msg.id);
             final String displayText = editedOverride != null ? editedOverride : msg.text;
@@ -1684,7 +1677,7 @@ final class ChatPage implements HarpyPage {
                 triggerEncryptedMediaDecrypt(msg, att);
             }
         } else if (!att.mediaHashKey.isEmpty() && HarpyBackend.get().dm().isReady()) {
-            // Encrypted XChat media not yet downloaded: show spinner and trigger host decrypt.
+            // Show spinner and request decryption for encrypted media.
             HarpySpinner spinner = new HarpySpinner(activity, theme);
             FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(dp(28), dp(28));
             sp.gravity = Gravity.CENTER;
@@ -1762,7 +1755,7 @@ final class ChatPage implements HarpyPage {
                     @Override
                     public void onError(BackendTypes.Error err) {
                         resolvingMediaKeys.remove(key);
-                        // Encrypted attachment unavailable; keep placeholder rendering.
+                        // Render placeholder for unavailable encrypted attachment.
                     }
                 });
     }

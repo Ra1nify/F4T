@@ -8,9 +8,7 @@ import java.util.List;
 
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * GraphQL JSON parsers dedicated to XChat / DM endpoints, extracted from TwitterJsonParser.
- */
+/** Parsers for XChat and DM GraphQL responses. */
 final class XChatJsonParser {
 
     private XChatJsonParser() {
@@ -70,7 +68,7 @@ final class XChatJsonParser {
         return out;
     }
 
-    /** Parses XChat GraphQL mutation error_code; returns true when no error_code is present. */
+    /** Returns whether the mutation response has no error_code. */
     static boolean isXChatMutationOk(JSONObject root, String fieldName) {
         if (root == null) return false;
         JSONObject data = root.optJSONObject("data");

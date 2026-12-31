@@ -17,11 +17,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Stock Explore backend using the existing Explore + TimelineById GraphQL operations.
- * Server-side segmented timelines become Explore tabs; each tab timeline is parsed into
- * tweets and trend entries.
- */
+/** Explore backend using Explore and TimelineById GraphQL operations. */
 final class StockExploreService {
 
     private static final String TAG = "F4TStockP0";
@@ -106,7 +102,7 @@ final class StockExploreService {
         });
     }
 
-    // GetAiTrendById($trendId) returns only post_timeline ids; load tweets via timelineById.
+    // Load AI trend tweets via timelineById.
     static void fetchAiTrend(final StockHarpyBackend.ActiveUserProvider env,
                              final String trendId,
                              final BackendTypes.Callback<ExploreTypes.ExploreFeed> callback) {
@@ -154,7 +150,7 @@ final class StockExploreService {
         });
     }
 
-    // GetTopicPage($rest_id) returns a page body of timeline ids; load tweets via timelineById.
+    // Load topic tweets via timelineById.
     static void fetchTopicPage(final StockHarpyBackend.ActiveUserProvider env,
                                final String timelineId,
                                final BackendTypes.Callback<ExploreTypes.ExploreFeed> callback) {
@@ -202,8 +198,7 @@ final class StockExploreService {
         });
     }
 
-    // SportsHubBySportQuery($league: String) with a null league returns all leagues,
-    // each carrying a timeline id and optional featured live event.
+    // Fetch all sports leagues with timelines.
     static void fetchSportsLeagues(final StockHarpyBackend.ActiveUserProvider env,
                                    final BackendTypes.Callback<
                                            List<ExploreTypes.SportsLeagueItem>> callback) {
@@ -237,7 +232,7 @@ final class StockExploreService {
         });
     }
 
-    // NotificationDetailTimelineQuery($userId=self, $notification_id, ...) returns a timeline.
+    // Fetch notification detail timeline.
     static void fetchNotificationDetailTimeline(
             final StockHarpyBackend.ActiveUserProvider env,
             final String notificationId, final String cursor,
@@ -512,8 +507,7 @@ final class StockExploreService {
         }
     }
 
-    // Landing timeline ids: AI trend page.post_timelines[].post_timeline{id};
-    // topic page_body Timeline{id} / SegmentedTimelines.timelines[].timeline{id}.
+    // Extract landing timeline ids from AI trend or topic page.
     private static List<String> extractTimelineIds(JSONObject root) {
         List<String> out = new ArrayList<>();
         collectTimelineIds(root, out, 0);

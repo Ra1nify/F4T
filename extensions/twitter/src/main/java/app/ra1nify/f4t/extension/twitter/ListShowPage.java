@@ -26,11 +26,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Twitter Lists overview page (Harpy ListShowPage): owned & subscribed groups,
- * TwitterListCard rendering (no cover collage, no member count, no create button),
- * and honest empty state with Open in X fallback when no list stream is captured yet.
- */
+/** Lists overview page with owned and subscribed lists. */
 final class ListShowPage implements HarpyPage {
 
     interface Host {

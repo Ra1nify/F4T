@@ -28,14 +28,11 @@ interface HarpyPage {
     default void onTopActionsModeChanged(boolean floating) {
     }
 
-    /** Called when the shell window size class/tier or layout mode changes. */
+    /** Handles layout changes. */
     default void onWindowSizeChanged(HarpyLayout layout) {
     }
 
-    /**
-     * True when this primary page can keep its list visible while a tweet detail is
-     * shown in the tablet right-hand detail column.
-     */
+    /** Returns whether a detail pane can open beside this page. */
     default boolean supportsDetail() {
         return false;
     }
@@ -70,7 +67,7 @@ interface HarpyPage {
                                             int[] grantResults) {
     }
 
-    /** Optional canonical key used by HarpyRouter to avoid duplicate top stack pushes. */
+    /** Optional route key for stack deduplication. */
     default String routeKey() {
         return "";
     }

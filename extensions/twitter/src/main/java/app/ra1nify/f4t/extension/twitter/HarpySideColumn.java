@@ -25,13 +25,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Optional right-hand info column for the >=1200dp tablet wide tier.
- *
- * Shows location-aware trends, who-to-follow suggestions and an Explore shortcut.
- * Content stays cached while the column is hidden on narrower tiers so widening
- * restores the same lists without a network round-trip.
- */
+/** Right-hand info column for wide tablet layouts. */
 final class HarpySideColumn {
 
     interface Host {
