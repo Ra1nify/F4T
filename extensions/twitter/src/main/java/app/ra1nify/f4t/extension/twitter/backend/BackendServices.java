@@ -109,6 +109,12 @@ public final class BackendServices {
         void translateText(String text, String destinationLang,
                            BackendTypes.Callback<BackendTypes.TranslationResult> callback);
 
+        /** Translates free text using the requested provider id (google/microsoft/lingva). */
+        default void translateText(String text, String destinationLang, String provider,
+                                   BackendTypes.Callback<BackendTypes.TranslationResult> callback) {
+            translateText(text, destinationLang, callback);
+        }
+
         void fetchReposters(long tweetId, String cursor,
                             BackendTypes.Callback<BackendTypes.PageResult<UserModel>> callback);
 
@@ -299,6 +305,75 @@ public final class BackendServices {
         default void fetchProfileAnalytics(
                 int windowDays,
                 BackendTypes.Callback<BackendTypes.ProfileAnalyticsResult> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches email notification flags via EmailNotificationSettingsQuery. */
+        default void fetchEmailNotificationSettings(
+                BackendTypes.Callback<BackendTypes.EmailNotificationSettings> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Updates one email notification flag via UpdateEmailNotificationSettingsMutation. */
+        default void updateEmailNotificationSetting(
+                String fieldKey, boolean enabled,
+                BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Toggles For You recommendations via UpdateUserPreferencesForYouRecommendations. */
+        default void setForYouRecommendationsEnabled(
+                boolean enabled,
+                BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches advanced muted notification filter flags. */
+        default void fetchMutedNotificationFilters(
+                BackendTypes.Callback<BackendTypes.MutedNotificationFilters> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Updates one advanced muted notification filter flag. */
+        default void updateMutedNotificationFilter(
+                String filterKey, boolean enabled,
+                BackendTypes.Callback<BackendTypes.MutedNotificationFilters> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches push or SMS notification settings template and current selections. */
+        default void fetchNotificationChannelSettings(
+                android.content.Context context, boolean isSms,
+                BackendTypes.Callback<BackendTypes.NotificationChannelSettings> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Saves updated push or SMS notification setting values to the server. */
+        default void saveNotificationChannelSettings(
+                android.content.Context context, boolean isSms, String checksum,
+                java.util.Map<String, String> values,
+                BackendTypes.Callback<BackendTypes.NotificationChannelSettings> callback) {
             if (callback != null) {
                 callback.onError(BackendTypes.Error.of(
                         BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
@@ -594,6 +669,15 @@ public final class BackendServices {
 
         void updateStringSetting(String key, String value,
                                  BackendTypes.Callback<BackendTypes.AccountSettings> callback);
+
+        /** Updates multiple /1.1/account/settings.json fields in one form POST. */
+        default void updateSettings(java.util.Map<String, String> params,
+                                    BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
     }
 
     public interface CommunityService {
@@ -710,6 +794,23 @@ public final class BackendServices {
         void startCall(String conversationId, String peerUserId, boolean audioOnly,
                        BackendTypes.Callback<Boolean> callback);
 
+        /** Starts a group audio or video call via the host calling navigator. */
+        default void startGroupCall(String conversationId, String groupTitle, boolean audioOnly,
+                                    BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Joins a call link via the host calling navigator. */
+        default void joinCallLink(String url, BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
         /** Accepts a 1:1 incoming message request on the server (XChat l7.b). */
         void acceptMessageRequest(String conversationId, BackendTypes.Callback<Boolean> callback);
 
@@ -744,6 +845,22 @@ public final class BackendServices {
                             MessagesModel.Message message,
                             BackendTypes.Callback<Boolean> callback);
 
+        /** Forwards a message (decrypting media with sourceConversationId) to up to 5 targets. */
+        default void forwardMessage(android.content.Context context,
+                                    String sourceConversationId,
+                                    List<String> targetConversationIds,
+                                    MessagesModel.Message message,
+                                    BackendTypes.Callback<Boolean> callback) {
+            if (targetConversationIds == null || targetConversationIds.isEmpty()) {
+                if (callback != null) {
+                    callback.onError(BackendTypes.Error.of(
+                            BackendTypes.ErrorKind.UNKNOWN, "invalid_forward"));
+                }
+                return;
+            }
+            forwardMessage(context, targetConversationIds.get(0), message, callback);
+        }
+
         /** Fetches message read receipts via GraphQL GetMessageReadTimestampsQuery. */
         void fetchReadReceipts(String conversationId, long sequenceNumber,
                                BackendTypes.Callback<List<BackendTypes.DmReadReceipt>> callback);
@@ -768,6 +885,34 @@ public final class BackendServices {
 
         /** Disables a group invite link via GraphQL DisableGroupInviteMutation. */
         void disableGroupInvite(String conversationId, BackendTypes.Callback<Boolean> callback);
+
+        /** Fetches the user's XChat Number and visibility settings. */
+        default void fetchXChatNumber(
+                BackendTypes.Callback<BackendTypes.XChatNumberInfo> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Updates XChat Number enabled flag and visibility setting. */
+        default void updateXChatNumberPermissions(
+                boolean enabled, String visibility,
+                BackendTypes.Callback<BackendTypes.XChatNumberInfo> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Rotates the user's XChat Number to a new value. */
+        default void rotateXChatNumber(
+                BackendTypes.Callback<BackendTypes.XChatNumberInfo> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
 
         /** Deletes one message for the current user or for everyone via GraphQL DeleteMessageMutation. */
         void deleteMessage(String conversationId, long sequenceNumber, boolean forAll,

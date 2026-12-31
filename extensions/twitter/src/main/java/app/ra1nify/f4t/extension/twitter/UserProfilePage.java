@@ -475,6 +475,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                                     public void run() {
                                         translatingBio = false;
                                         if (destroyed) return;
+                                        if (result != null && result.handledExternally) return;
                                         if (result != null && !result.text.isEmpty()) {
                                             translatedBio = result.text;
                                             if (descView != null) {
@@ -512,6 +513,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                                     public void run() {
                                         translatingBio = false;
                                         if (destroyed) return;
+                                        if (result != null && result.handledExternally) return;
                                         if (result != null && !result.text.isEmpty()) {
                                             translatedBio = result.text;
                                             if (descView != null) {
@@ -584,7 +586,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         countsParams.topMargin = dp(12);
         column.addView(countsRow, countsParams);
 
-        if (!isSelfProfile && !str(seed.authorHandle).isEmpty()) {
+        if (!str(seed.authorHandle).isEmpty()) {
             LinearLayout mutualRow = new LinearLayout(activity);
             mutualRow.setOrientation(LinearLayout.HORIZONTAL);
             mutualRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2251,6 +2253,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -3633,6 +3636,12 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
     }
 
     @Override
+    public String routeKey() {
+        String h = seed != null ? str(seed.authorHandle) : "";
+        return h.isEmpty() ? "" : "profile:" + h.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Override
     public boolean onBackPressed() {
         if (removeOverlayByTag("f4t_profile_menu")) return true;
         if (removeOverlayByTag("f4t_profile_filter")) return true;
@@ -3718,6 +3727,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;
@@ -3742,6 +3752,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

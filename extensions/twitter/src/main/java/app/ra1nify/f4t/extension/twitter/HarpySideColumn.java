@@ -872,7 +872,7 @@ final class HarpySideColumn {
 
                     @Override
                     public void onOpenExploreInX() {
-                        NavIntents.openUrl(activity, "https://x.com/explore");
+                        if (host != null) host.onOpenExplore();
                     }
                 });
     }

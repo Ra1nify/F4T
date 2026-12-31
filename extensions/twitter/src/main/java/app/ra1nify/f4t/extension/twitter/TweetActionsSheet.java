@@ -346,6 +346,17 @@ final class TweetActionsSheet {
                 }
             }));
         }
+        if (model.tweetId > 0) {
+            panel.addView(buildItem(HarpyIcons.Icon.INFO,
+                    HarpyI18n.t("action.community_note", "write / request community note"),
+                    new RowAction() {
+                @Override
+                public void run() {
+                    NavIntents.openLink(activity,
+                            "https://x.com/i/birdwatch/t/" + model.tweetId);
+                }
+            }));
+        }
         if (!isOwnTweet && model.tweetId > 0) {
             panel.addView(buildItem(HarpyIcons.Icon.CLOSE,
                     HarpyI18n.t("action.not_interested", "not interested in this post"),

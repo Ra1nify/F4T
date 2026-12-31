@@ -883,6 +883,78 @@ public final class StockHttpJsonEngine {
         }
     }
 
+    /** Lightweight response container for unsigned third-party HTTP calls. */
+    public static final class UnsignedHttpResult {
+        public final int code;
+        public final String body;
+
+        public UnsignedHttpResult(int code, String body) {
+            this.code = code;
+            this.body = body;
+        }
+    }
+
+    /**
+     * Blocking unsigned HTTP request (GET/POST) returning status code and UTF-8 body
+     * capped at 4 MB. Background thread only; never throws.
+     */
+    public static UnsignedHttpResult executeUnsignedRequest(String url, String method,
+                                                            String body,
+                                                            Map<String, String> headers) {
+        java.net.HttpURLConnection conn = null;
+        java.io.InputStream in = null;
+        java.io.OutputStream outStream = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            String m = method != null ? method.toUpperCase(java.util.Locale.ROOT) : "GET";
+            conn.setRequestMethod(m);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            if (headers != null) {
+                for (Map.Entry<String, String> e : headers.entrySet()) {
+                    if (e.getKey() != null && e.getValue() != null) {
+                        conn.setRequestProperty(e.getKey(), e.getValue());
+                    }
+                }
+            }
+            if ("POST".equals(m) && body != null) {
+                byte[] payload = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                conn.setDoOutput(true);
+                conn.setFixedLengthStreamingMode(payload.length);
+                outStream = conn.getOutputStream();
+                outStream.write(payload);
+                outStream.flush();
+            }
+            int code = conn.getResponseCode();
+            in = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+            if (in == null) return new UnsignedHttpResult(code, "");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            long total = 0L;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > 4L * 1024L * 1024L) {
+                    return new UnsignedHttpResult(code, null);
+                }
+                out.write(buf, 0, n);
+            }
+            return new UnsignedHttpResult(
+                    code, new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Throwable t) {
+            return new UnsignedHttpResult(0, null);
+        } finally {
+            try {
+                if (outStream != null) outStream.close();
+            } catch (Throwable ignored) {
+            }
+            closeQuietly(in);
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private static BackendTypes.BinaryDownloadResult downloadViaHttpUrlConnection(String url, File dest) {
         HttpURLConnection conn = null;
         InputStream in = null;

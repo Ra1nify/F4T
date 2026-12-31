@@ -462,6 +462,8 @@ final class TweetCardView extends LinearLayout {
                 autoplayTile.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                     @Override
                     public void onViewAttachedToWindow(View v) {
+                        InlineMediaPlayer.registerAttachedTile(
+                                autoplayTile, autoplayThumb, playUrl, isGifMedia);
                         autoplayTile.postDelayed(new Runnable() {
                             @Override
                             public void run() {
@@ -475,7 +477,7 @@ final class TweetCardView extends LinearLayout {
 
                     @Override
                     public void onViewDetachedFromWindow(View v) {
-                        InlineMediaPlayer.detachFromTile(autoplayTile);
+                        InlineMediaPlayer.unregisterAttachedTile(autoplayTile);
                     }
                 });
             }
@@ -766,6 +768,9 @@ final class TweetCardView extends LinearLayout {
                                             loading[0] = false;
                                             translateRow.setAlpha(1f);
                                             translateRow.setEnabled(true);
+                                            if (result != null && result.handledExternally) {
+                                                return;
+                                            }
                                             if (result != null && !result.text.isEmpty()) {
                                                 boundModel.translatedCommunityNote = result.text;
                                                 boundModel.translatedCommunityNoteLang =

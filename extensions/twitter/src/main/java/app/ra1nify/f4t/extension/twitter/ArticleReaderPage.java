@@ -84,7 +84,7 @@ final class ArticleReaderPage implements HarpyPage {
     private boolean destroyed;
 
     private LinearLayout rootView;
-    private LinearLayout topBar;
+    private FrameLayout topBar;
     private View topBarDivider;
     private ImageView backView;
     private TextView headerTitleView;
@@ -168,33 +168,21 @@ final class ArticleReaderPage implements HarpyPage {
     }
 
     private View buildTopBar() {
-        topBar = new LinearLayout(activity);
-        topBar.setOrientation(LinearLayout.HORIZONTAL);
-        topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.setPadding(dp(4), 0, dp(4), 0);
-
-        backView = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON, dp(20), readerText());
-        backView.setPadding(dp(10), dp(10), dp(10), dp(10));
-        HarpyA11y.button(backView, HarpyI18n.t("common.back", "back"));
-        backView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (host != null) host.onArticleReaderBack();
-            }
-        });
-        topBar.addView(backView, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
-        headerTitleView = new TextView(activity);
-        headerTitleView.setText(HarpyI18n.t("articles.reader_title", "article"));
-        headerTitleView.setTextSize(17 + theme.fontDelta);
-        headerTitleView.setTypeface(Fonts.comfortaaLight(activity));
-        headerTitleView.setSingleLine(true);
-        headerTitleView.setEllipsize(TextUtils.TruncateAt.END);
-        headerTitleView.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        titleLp.leftMargin = dp(2);
-        titleLp.rightMargin = dp(6);
-        topBar.addView(headerTitleView, titleLp);
+        HarpyPageHeader.Parts parts = HarpyPageHeader.build(
+                activity, theme,
+                HarpyI18n.t("articles.reader_title", "article"),
+                true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (host != null) host.onArticleReaderBack();
+                    }
+                });
+        topBar = parts.root;
+        backView = parts.backView;
+        headerTitleView = parts.titleView;
+        parts.applyColors(readerText());
+        parts.setEndActionWidthDp(188);
 
         fontMinusBtn = buildControlPill("A-");
         fontMinusBtn.setMinimumWidth(dp(34));
@@ -205,7 +193,7 @@ final class ArticleReaderPage implements HarpyPage {
                 adjustFontSize(-1);
             }
         });
-        topBar.addView(fontMinusBtn, new LinearLayout.LayoutParams(-2, dp(30)));
+        parts.endActions.addView(fontMinusBtn, new LinearLayout.LayoutParams(-2, dp(30)));
 
         fontPlusBtn = buildControlPill("A+");
         fontPlusBtn.setMinimumWidth(dp(34));
@@ -218,7 +206,7 @@ final class ArticleReaderPage implements HarpyPage {
         });
         LinearLayout.LayoutParams plusLp = new LinearLayout.LayoutParams(-2, dp(30));
         plusLp.leftMargin = dp(4);
-        topBar.addView(fontPlusBtn, plusLp);
+        parts.endActions.addView(fontPlusBtn, plusLp);
 
         themePill = buildControlPill(readerThemeLabel());
         HarpyA11y.button(themePill, HarpyI18n.t("articles.cycle_theme", "change reading theme"));
@@ -230,7 +218,7 @@ final class ArticleReaderPage implements HarpyPage {
         });
         LinearLayout.LayoutParams themeLp = new LinearLayout.LayoutParams(-2, dp(30));
         themeLp.leftMargin = dp(6);
-        topBar.addView(themePill, themeLp);
+        parts.endActions.addView(themePill, themeLp);
 
         openExternalBtn = HarpyIcons.create(activity, HarpyIcons.Icon.OPEN_EXTERNAL,
                 dp(19), readerText());
@@ -247,7 +235,7 @@ final class ArticleReaderPage implements HarpyPage {
         });
         LinearLayout.LayoutParams extLp = new LinearLayout.LayoutParams(dp(40), dp(40));
         extLp.leftMargin = dp(2);
-        topBar.addView(openExternalBtn, extLp);
+        parts.endActions.addView(openExternalBtn, extLp);
 
         return topBar;
     }
@@ -759,7 +747,7 @@ final class ArticleReaderPage implements HarpyPage {
         }
         if (headerTitleView != null) {
             headerTitleView.setTextColor(text);
-            headerTitleView.setTextSize(17 + theme.fontDelta);
+            headerTitleView.setTextSize(20f);
         }
         if (fontMinusBtn != null) {
             fontMinusBtn.setTextColor(text);

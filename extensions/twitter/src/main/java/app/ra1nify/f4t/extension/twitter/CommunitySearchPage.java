@@ -1259,6 +1259,7 @@ final class CommunitySearchPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

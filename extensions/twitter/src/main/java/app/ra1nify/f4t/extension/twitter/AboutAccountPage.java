@@ -116,34 +116,16 @@ final class AboutAccountPage implements HarpyPage {
     }
 
     private View buildHeader() {
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(8), 0, dp(16), 0);
-
-        ImageView back = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON,
-                dp(20), theme.text);
-        back.setPadding(dp(10), dp(10), dp(10), dp(10));
-        HarpyA11y.button(back, HarpyI18n.t("common.back", "back"));
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                host.onAboutAccountBack();
-            }
-        });
-        header.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
-        TextView title = new TextView(activity);
-        title.setText(HarpyI18n.t("profile.about_account", "About this account"));
-        title.setTextSize(19 + theme.fontDelta);
-        title.setTypeface(Fonts.comfortaaLight(activity));
-        title.setTextColor(theme.text);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
-        tp.leftMargin = dp(8);
-        header.addView(title, tp);
-        return header;
+        return HarpyPageHeader.build(
+                activity, theme,
+                HarpyI18n.t("profile.about_account", "About this account"),
+                true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        host.onAboutAccountBack();
+                    }
+                }).root;
     }
 
     private void load(final boolean retry) {

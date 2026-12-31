@@ -262,38 +262,20 @@ final class GifPickerPage implements HarpyPage {
     }
 
     private View buildHeader() {
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(8), 0, dp(16), 0);
-
-        backButton = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON, dp(20), theme.text);
-        int backSize = dp(40);
-        int backPad = dp(10);
-        backButton.setPadding(backPad, backPad, backPad, backPad);
-        backButton.setBackground(HarpyButtons.transparentRipple(activity, theme, 20));
-        HarpyA11y.button(backButton, HarpyI18n.t("common.back", "back"));
-        backButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                hideKeyboard();
-                if (host != null) host.onGifPickerCancel();
-            }
-        });
-        header.addView(backButton, new LinearLayout.LayoutParams(backSize, backSize));
-
-        titleView = new TextView(activity);
-        titleView.setText(HarpyI18n.t("gif.picker_title", "choose a GIF"));
-        titleView.setTextSize(18 + theme.fontDelta);
-        titleView.setTypeface(Fonts.comfortaa(activity, true));
-        titleView.setTextColor(theme.text);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, -2, 1f);
-        titleLp.leftMargin = dp(8);
-        header.addView(titleView, titleLp);
-
-        return header;
+        HarpyPageHeader.Parts parts = HarpyPageHeader.build(
+                activity, theme,
+                HarpyI18n.t("gif.picker_title", "choose a GIF"),
+                true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        hideKeyboard();
+                        if (host != null) host.onGifPickerCancel();
+                    }
+                });
+        backButton = parts.backView;
+        titleView = parts.titleView;
+        return parts.root;
     }
 
     private View buildSearchSection() {

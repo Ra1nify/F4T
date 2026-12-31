@@ -132,13 +132,17 @@ final class HarpyDetailHost {
         }
         TweetDetailPage current = stack.get(stack.size() - 1);
         View currentView = current.onCreateView();
-        if (currentView != null) currentView.setVisibility(View.GONE);
         current.onHide();
-        addPage(model);
+        TweetDetailPage next = addPage(model);
+        if (next != null) {
+            animateSwap(currentView, next.onCreateView(), true, null);
+        } else if (currentView != null) {
+            currentView.setVisibility(View.GONE);
+        }
         notifyChanged();
     }
 
-    private void addPage(TweetModel model) {
+    private TweetDetailPage addPage(TweetModel model) {
         TweetDetailPage page = new TweetDetailPage(activity, detailPageHost, model,
                 theme, topInsetPx);
         page.setInlineBackHandler(inlineBack);
@@ -148,7 +152,7 @@ final class HarpyDetailHost {
                 page.onDestroy();
             } catch (Throwable ignored) {
             }
-            return;
+            return null;
         }
         if (view.getParent() instanceof ViewGroup) {
             ((ViewGroup) view.getParent()).removeView(view);
@@ -157,6 +161,7 @@ final class HarpyDetailHost {
         container.addView(view, new FrameLayout.LayoutParams(-1, -1));
         view.setVisibility(View.VISIBLE);
         page.onShow();
+        return page;
     }
 
     boolean handleBack() {
@@ -165,13 +170,104 @@ final class HarpyDetailHost {
             clear();
             return true;
         }
-        TweetDetailPage top = stack.remove(stack.size() - 1);
-        dismissPage(top);
+        final TweetDetailPage top = stack.remove(stack.size() - 1);
+        top.onHide();
+        final View topView = top.onCreateView();
         TweetDetailPage previous = stack.get(stack.size() - 1);
         View previousView = previous.onCreateView();
-        if (previousView != null) previousView.setVisibility(View.VISIBLE);
+        if (previousView != null) {
+            previousView.setVisibility(View.VISIBLE);
+            previousView.bringToFront();
+            if (topView != null) topView.bringToFront();
+        }
         previous.onShow();
+        boolean animated = animateSwap(topView, previousView, false, new Runnable() {
+            @Override
+            public void run() {
+                dismissPage(top);
+            }
+        });
+        if (!animated) {
+            dismissPage(top);
+        }
         notifyChanged();
+        return true;
+    }
+
+    private boolean animateSwap(final View oldView, final View nextView,
+                                boolean isPush, final Runnable onEnd) {
+        if (theme == null || theme.performanceMode || container == null
+                || oldView == null || nextView == null || oldView == nextView) {
+            if (oldView != null && oldView != nextView) oldView.setVisibility(View.GONE);
+            if (nextView != null) {
+                nextView.setVisibility(View.VISIBLE);
+                nextView.setAlpha(1f);
+                nextView.setTranslationX(0f);
+            }
+            return false;
+        }
+        int width = container.getWidth();
+        if (width <= 0) {
+            oldView.setVisibility(View.GONE);
+            nextView.setVisibility(View.VISIBLE);
+            nextView.setAlpha(1f);
+            nextView.setTranslationX(0f);
+            return false;
+        }
+        oldView.animate().cancel();
+        nextView.animate().cancel();
+        android.view.animation.PathInterpolator easing =
+                new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
+        nextView.setVisibility(View.VISIBLE);
+        if (isPush) {
+            nextView.setTranslationX(width * 0.16f);
+            nextView.setAlpha(0f);
+            nextView.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(220)
+                    .setInterpolator(easing)
+                    .start();
+            oldView.animate()
+                    .translationX(-width * 0.05f)
+                    .alpha(0f)
+                    .setDuration(160)
+                    .setInterpolator(easing)
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            oldView.setVisibility(View.GONE);
+                            oldView.setAlpha(1f);
+                            oldView.setTranslationX(0f);
+                            if (onEnd != null) onEnd.run();
+                        }
+                    })
+                    .start();
+        } else {
+            nextView.setTranslationX(-width * 0.05f);
+            nextView.setAlpha(0.85f);
+            nextView.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(180)
+                    .setInterpolator(easing)
+                    .start();
+            oldView.animate()
+                    .translationX(width * 0.20f)
+                    .alpha(0f)
+                    .setDuration(180)
+                    .setInterpolator(easing)
+                    .withEndAction(new Runnable() {
+                        @Override
+                        public void run() {
+                            oldView.setVisibility(View.GONE);
+                            oldView.setAlpha(1f);
+                            oldView.setTranslationX(0f);
+                            if (onEnd != null) onEnd.run();
+                        }
+                    })
+                    .start();
+        }
         return true;
     }
 
@@ -198,6 +294,11 @@ final class HarpyDetailHost {
     }
 
     private void destroyPages() {
+        if (container != null) {
+            for (int i = 0; i < container.getChildCount(); i++) {
+                container.getChildAt(i).animate().cancel();
+            }
+        }
         for (TweetDetailPage page : new ArrayList<>(stack)) {
             dismissPage(page);
         }

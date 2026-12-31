@@ -310,6 +310,12 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val removeConversationTtlDesc = findUniqueQueryClass("RemoveConversationTTLMutation", adapterTypes)
     val createXChatInviteLinkDesc = findUniqueQueryClass("CreateXChatInviteLinkMutation", adapterTypes)
     val disableGroupInviteDesc = findUniqueQueryClass("DisableGroupInviteMutation", adapterTypes)
+    val getXChatNumberDesc = findUniqueQueryClass("GetXChatNumberQuery", adapterTypes)
+    val updateXChatNumberDesc = findUniqueQueryClass("UpdateXChatNumberPermissionsMutation", adapterTypes)
+    val rotateXChatNumberDesc = findUniqueQueryClass("RotateXChatNumberMutation", adapterTypes)
+    val emailNotifSettingsDesc = findUniqueQueryClass("EmailNotificationSettingsQuery", adapterTypes)
+    val updateEmailNotifSettingsDesc = findUniqueQueryClass("UpdateEmailNotificationSettingsMutation", adapterTypes)
+    val updateForYouRecsDesc = findUniqueQueryClass("UpdateUserPreferencesForYouRecommendations", adapterTypes)
     val deleteMessageDesc = findUniqueQueryClass("DeleteMessageMutation", adapterTypes)
     val deleteConversationDesc = findUniqueQueryClass("ConversationDeleteMutation", adapterTypes)
     val removeFromGroupDesc = findUniqueQueryClass("RemoveFromGroupMutation", adapterTypes)
@@ -459,6 +465,12 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "removeConversationTtl=${descriptorToClassName(removeConversationTtlDesc)}",
         "createXChatInviteLink=${descriptorToClassName(createXChatInviteLinkDesc)}",
         "disableGroupInvite=${descriptorToClassName(disableGroupInviteDesc)}",
+        "getXChatNumber=${descriptorToClassName(getXChatNumberDesc)}",
+        "updateXChatNumber=${descriptorToClassName(updateXChatNumberDesc)}",
+        "rotateXChatNumber=${descriptorToClassName(rotateXChatNumberDesc)}",
+        "emailNotifSettings=${descriptorToClassName(emailNotifSettingsDesc)}",
+        "updateEmailNotifSettings=${descriptorToClassName(updateEmailNotifSettingsDesc)}",
+        "updateForYouRecs=${descriptorToClassName(updateForYouRecsDesc)}",
         "deleteMessage=${descriptorToClassName(deleteMessageDesc)}",
         "deleteConversation=${descriptorToClassName(deleteConversationDesc)}",
         "removeFromGroup=${descriptorToClassName(removeFromGroupDesc)}",
@@ -543,6 +555,8 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "getMessageReadTimestamps", "muteConversation", "unmuteConversation",
         "getChatThemes", "setChatTheme", "updateConversationTtl", "removeConversationTtl",
         "createXChatInviteLink", "disableGroupInvite",
+        "getXChatNumber", "updateXChatNumber", "rotateXChatNumber",
+        "emailNotifSettings", "updateEmailNotifSettings", "updateForYouRecs",
         "deleteMessage", "deleteConversation", "removeFromGroup", "resetPasscode",
         "articleEntitiesSlice", "articleCreateDraft", "articleById",
         "articleUpdateTitle", "articleUpdateContent", "articleUpdateCover",
@@ -1496,6 +1510,87 @@ private fun installManifestIdentity(): String {
         }
         println("[twitter] manifest: removed ${iconAliases.size} $APPICON_ALIAS_PREFIX* alias(es)")
 
+        // Snapshot SEND/SEND_MULTIPLE share aliases before adding HarpyActivity,
+        // then re-emit them after HarpyActivity so PackageParser resolves targetActivity.
+        data class ShareFilterSnap(
+            val label: String?,
+            val actions: List<String>,
+            val categories: List<String>,
+            val dataAttrs: List<Map<String, String>>,
+        )
+        data class ShareMetaSnap(
+            val name: String?,
+            val value: String?,
+            val resource: String?,
+        )
+        data class ShareAliasSnap(
+            val attrs: Map<String, String>,
+            val filters: List<ShareFilterSnap>,
+            val metas: List<ShareMetaSnap>,
+        )
+        val shareAliasNodes = application.elements("activity-alias").filter { alias ->
+            alias.attribute("android:targetActivity") == MAIN_ACTIVITY_NAME &&
+                alias.elements("intent-filter").any { filter ->
+                    filter.elements("action").any { act ->
+                        val name = act.attribute("android:name")
+                        name == "android.intent.action.SEND" ||
+                            name == "android.intent.action.SEND_MULTIPLE"
+                    }
+                }
+        }.toList()
+        if (shareAliasNodes.isEmpty()) {
+            throw PatchException(
+                "found 0 SEND/SEND_MULTIPLE activity-alias targeting $MAIN_ACTIVITY_NAME in $MANIFEST"
+            )
+        }
+        val shareAliasSnaps = shareAliasNodes.map { alias ->
+            val attrs = linkedMapOf<String, String>()
+            for (attrName in listOf(
+                "android:name",
+                "android:label",
+                "android:enabled",
+                "android:exported",
+                "android:icon",
+                "android:roundIcon",
+            )) {
+                val value = alias.attribute(attrName)
+                if (value != null) attrs[attrName] = value
+            }
+            val filters = alias.elements("intent-filter").map { filter ->
+                val dataAttrs = filter.elements("data").map { dataNode ->
+                    val dm = linkedMapOf<String, String>()
+                    for (da in listOf(
+                        "android:mimeType",
+                        "android:scheme",
+                        "android:host",
+                        "android:path",
+                        "android:pathPattern",
+                    )) {
+                        val v = dataNode.attribute(da)
+                        if (v != null) dm[da] = v
+                    }
+                    dm
+                }.toList()
+                ShareFilterSnap(
+                    label = filter.attribute("android:label"),
+                    actions = filter.elements("action").mapNotNull { it.attribute("android:name") }.toList(),
+                    categories = filter.elements("category").mapNotNull { it.attribute("android:name") }.toList(),
+                    dataAttrs = dataAttrs,
+                )
+            }.toList()
+            val metas = alias.elements("meta-data").map { meta ->
+                ShareMetaSnap(
+                    name = meta.attribute("android:name"),
+                    value = meta.attribute("android:value"),
+                    resource = meta.attribute("android:resource"),
+                )
+            }.toList()
+            ShareAliasSnap(attrs = attrs, filters = filters, metas = metas)
+        }
+        for (alias in shareAliasNodes) {
+            alias.remove()
+        }
+
         if (application.elements("activity").any { it.attribute("android:name") == HARPY_ACTIVITY }) {
             throw PatchException("$MANIFEST already declares $HARPY_ACTIVITY")
         }
@@ -1551,6 +1646,41 @@ private fun installManifestIdentity(): String {
         }
         println("[twitter] manifest: added first-class launcher activity $HARPY_ACTIVITY")
 
+        for (snap in shareAliasSnaps) {
+            application.appendChild("activity-alias") {
+                for ((k, v) in snap.attrs) {
+                    setAttribute(k, v)
+                }
+                setAttribute("android:targetActivity", HARPY_ACTIVITY)
+                for (filter in snap.filters) {
+                    appendChild("intent-filter") {
+                        if (filter.label != null) setAttribute("android:label", filter.label)
+                        for (act in filter.actions) {
+                            appendChild("action") { setAttribute("android:name", act) }
+                        }
+                        for (cat in filter.categories) {
+                            appendChild("category") { setAttribute("android:name", cat) }
+                        }
+                        for (dm in filter.dataAttrs) {
+                            appendChild("data") {
+                                for ((dk, dv) in dm) {
+                                    setAttribute(dk, dv)
+                                }
+                            }
+                        }
+                    }
+                }
+                for (meta in snap.metas) {
+                    appendChild("meta-data") {
+                        if (meta.name != null) setAttribute("android:name", meta.name)
+                        if (meta.value != null) setAttribute("android:value", meta.value)
+                        if (meta.resource != null) setAttribute("android:resource", meta.resource)
+                    }
+                }
+            }
+        }
+        println("[twitter] manifest: repointed ${shareAliasSnaps.size} share activity-alias(es) to $HARPY_ACTIVITY")
+
         if (application.elements("activity").none {
                 it.attribute("android:name") == MEDIA_VIEWER_ACTIVITY
             }
@@ -1559,6 +1689,8 @@ private fun installManifestIdentity(): String {
                 setAttribute("android:name", MEDIA_VIEWER_ACTIVITY)
                 setAttribute("android:exported", "false")
                 setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
+                setAttribute("android:supportsPictureInPicture", "true")
+                setAttribute("android:resizeableActivity", "true")
                 setAttribute(
                     "android:configChanges",
                     "orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode",

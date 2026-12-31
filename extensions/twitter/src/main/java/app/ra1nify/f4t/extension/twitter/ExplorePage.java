@@ -1227,28 +1227,30 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
             empty.setPadding(0, dp(16), 0, dp(8));
             feedBox.addView(empty, new LinearLayout.LayoutParams(-1, -2));
             if (landingIsSports) {
-                // League pages are Jetfuel frame layouts Harpy cannot render;
-                // offer the stock hub instead of a dead end.
-                TextView open = new TextView(activity);
-                open.setText(HarpyI18n.t("explore.open_in_x", "open explore in X"));
-                open.setTextSize(14 + theme.fontDelta);
-                open.setTypeface(Fonts.comfortaa(activity, false));
-                open.setTextColor(theme.primary);
-                open.setGravity(Gravity.CENTER);
-                open.setPadding(dp(16), dp(12), dp(16), dp(12));
+                TextView searchBtn = new TextView(activity);
+                searchBtn.setText(HarpyI18n.t("explore.search_sports", "search related posts"));
+                searchBtn.setTextSize(14 + theme.fontDelta);
+                searchBtn.setTypeface(Fonts.comfortaa(activity, false));
+                searchBtn.setTextColor(theme.primary);
+                searchBtn.setGravity(Gravity.CENTER);
+                searchBtn.setPadding(dp(16), dp(12), dp(16), dp(12));
                 GradientDrawable bg = new GradientDrawable();
                 bg.setColor(theme.card);
                 bg.setCornerRadius(dp(14));
-                open.setBackground(bg);
-                open.setOnClickListener(new View.OnClickListener() {
+                searchBtn.setBackground(bg);
+                searchBtn.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        NavIntents.openUrl(activity, "https://x.com/sports");
+                        if (host != null) {
+                            String q = (landingTitle != null && !landingTitle.isEmpty())
+                                    ? landingTitle : "sports";
+                            host.onOpenTweetSearch(q);
+                        }
                     }
                 });
                 LinearLayout.LayoutParams openLp = new LinearLayout.LayoutParams(-1, -2);
                 openLp.topMargin = dp(12);
-                feedBox.addView(open, openLp);
+                feedBox.addView(searchBtn, openLp);
             }
             return;
         }
@@ -1405,6 +1407,8 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
         if (list == null) return;
         if (host instanceof ListShowPage.Host && list.id != null && !list.id.isEmpty()) {
             ((ListShowPage.Host) host).onListClick(list.id, list.name != null ? list.name : "");
+        } else if (activity instanceof HarpyActivity && list.id != null && !list.id.isEmpty()) {
+            ((HarpyActivity) activity).openListById(list.id);
         } else if (list.id != null && !list.id.isEmpty()) {
             NavIntents.openUrl(activity, "https://twitter.com/i/lists/" + list.id);
         }
@@ -1430,27 +1434,27 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
         tp.topMargin = dp(12);
         empty.addView(text, tp);
 
-        TextView open = new TextView(activity);
-        open.setText(HarpyI18n.t("explore.open_in_x", "open explore in X"));
-        open.setTextSize(14 + theme.fontDelta);
-        open.setTypeface(Fonts.comfortaa(activity, false));
-        open.setTextColor(theme.onPrimary);
-        open.setGravity(Gravity.CENTER);
-        open.setPadding(dp(20), dp(10), dp(20), dp(10));
+        TextView retryBtn = new TextView(activity);
+        retryBtn.setText(HarpyI18n.t("common.retry", "retry"));
+        retryBtn.setTextSize(14 + theme.fontDelta);
+        retryBtn.setTypeface(Fonts.comfortaa(activity, false));
+        retryBtn.setTextColor(theme.onPrimary);
+        retryBtn.setGravity(Gravity.CENTER);
+        retryBtn.setPadding(dp(20), dp(10), dp(20), dp(10));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(theme.accent);
         bg.setCornerRadius(dp(18));
-        open.setBackground(bg);
-        open.setOnClickListener(new View.OnClickListener() {
+        retryBtn.setBackground(bg);
+        retryBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                NavIntents.openUrl(activity, "https://x.com/explore");
+                loadTabs(true);
             }
         });
-        HarpyA11y.button(open, HarpyI18n.t("explore.open_in_x", "open explore in X"));
+        HarpyA11y.button(retryBtn, HarpyI18n.t("common.retry", "retry"));
         LinearLayout.LayoutParams op = new LinearLayout.LayoutParams(-2, -2);
         op.topMargin = dp(16);
-        empty.addView(open, op);
+        empty.addView(retryBtn, op);
         feedBox.addView(empty, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -1623,6 +1627,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

@@ -84,40 +84,20 @@ final class NotificationDetailPage implements HarpyPage, TweetCardView.Listener 
     }
 
     private View buildHeader() {
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(8), dp(6), dp(12), dp(6));
-
-        ImageView back = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON,
-                dp(20), theme.accent);
-        back.setPadding(dp(10), dp(10), dp(10), dp(10));
-        back.setBackground(HarpyButtons.transparentRipple(activity, theme, 20));
-        HarpyA11y.button(back, HarpyI18n.t("common.back", "back"));
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                activity.onBackPressed();
-            }
-        });
-        header.addView(back, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
-        TextView title = new TextView(activity);
         String text = notification != null && notification.message != null
                 ? notification.message.trim() : "";
         int nl = text.indexOf('\n');
         if (nl >= 0) text = text.substring(0, nl).trim();
-        title.setText(!text.isEmpty()
-                ? text : HarpyI18n.t("notifications.detail_title", "notification"));
-        title.setTextSize(16 + theme.fontDelta);
-        title.setTypeface(Fonts.comfortaa(activity, true));
-        title.setTextColor(theme.text);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
-        tlp.leftMargin = dp(8);
-        header.addView(title, tlp);
-        return header;
+        String titleText = !text.isEmpty()
+                ? text : HarpyI18n.t("notifications.detail_title", "notification");
+        return HarpyPageHeader.build(
+                activity, theme, titleText, true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        activity.onBackPressed();
+                    }
+                }).root;
     }
 
     private void load(final boolean more) {

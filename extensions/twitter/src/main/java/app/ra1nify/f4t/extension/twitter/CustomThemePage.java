@@ -68,6 +68,15 @@ final class CustomThemePage implements HarpyPage {
     private TextView nameCounterView;
     private TextView bgSectionLabel;
 
+    private String headerTitleText;
+
+    void setHeaderTitleText(String text) {
+        this.headerTitleText = text;
+        if (headerTitle != null && text != null && !text.isEmpty()) {
+            headerTitle.setText(text);
+        }
+    }
+
     private ScrollView rootView;
     private LinearLayout content;
     private GradientDrawable liveRootBg;
@@ -205,7 +214,8 @@ final class CustomThemePage implements HarpyPage {
                 dp(44), dp(44), Gravity.START | Gravity.CENTER_VERTICAL));
 
         headerTitle = new TextView(activity);
-        headerTitle.setText(HarpyI18n.t("theme_custom.title", "custom theme"));
+        headerTitle.setText(headerTitleText != null && !headerTitleText.isEmpty()
+                ? headerTitleText : HarpyI18n.t("theme_custom.title", "custom theme"));
         headerTitle.setTextSize(20);
         headerTitle.setTypeface(Fonts.comfortaaLight(activity));
         headerTitle.setTextColor(contrastOnBg());

@@ -56,6 +56,12 @@ final class VideoPlayerOverlay {
         void onGifImageDetected(String localPath);
     }
 
+    interface PipListener {
+        void onPipRequested();
+    }
+
+    private static final float[] SPEED_OPTIONS = new float[] { 0.5f, 1.0f, 1.25f, 1.5f, 2.0f };
+
     private static final long AUTO_HIDE_MS = 2000L;
     private static final long BUFFER_DELAY_MS = 500L;
     private static final long TICK_MS = 250L;
@@ -97,12 +103,17 @@ final class VideoPlayerOverlay {
     private PageListener pageListener;
     private ChromeListener chromeListener;
     private GifImageListener gifImageListener;
+    private PipListener pipListener;
+    private int speedIndex = 1;
+    private boolean inPipMode;
 
     private LinearLayout bottomChrome;
     private HarpySlider seekBar;
     private ImageView playPauseBtn;
     private ImageView muteBtn;
     private TextView timeLabel;
+    private TextView speedBtn;
+    private ImageView pipBtn;
     private ImageView qualityBtn;
     private ImageView fullscreenBtn;
     private ImageView centerBurstIcon;
@@ -168,6 +179,37 @@ final class VideoPlayerOverlay {
         this.gifImageListener = listener;
     }
 
+    void setPipListener(PipListener listener) {
+        this.pipListener = listener;
+    }
+
+    boolean isPlaying() {
+        try {
+            if (fallbackPlayer != null && fallbackPlayer.isPlaying()) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            return videoView != null && videoView.isPlaying();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    void setPipMode(boolean inPip) {
+        this.inPipMode = inPip;
+        if (inPip) {
+            if (bottomChrome != null) bottomChrome.setVisibility(View.GONE);
+            if (replayBtn != null) replayBtn.setVisibility(View.GONE);
+            if (centerBurst != null) centerBurst.setVisibility(View.GONE);
+        } else {
+            if (bottomChrome != null) {
+                bottomChrome.setVisibility(isGif ? View.GONE : View.VISIBLE);
+            }
+            setChromeVisible(true);
+            scheduleAutoHide();
+        }
+    }
+
     View getView() {
         return container;
     }
@@ -196,6 +238,8 @@ final class VideoPlayerOverlay {
         this.userPaused = false;
         this.pendingSeekMs = -1;
         this.selectedQuality = "best";
+        this.speedIndex = 1;
+        updateSpeedButtonLabel();
         this.qualityUrls.clear();
         handler.removeCallbacks(showBufferTask);
         handler.removeCallbacks(hideChromeTask);
@@ -218,6 +262,7 @@ final class VideoPlayerOverlay {
                 activePlayer = player;
                 player.setLooping(isGif);
                 applyVolume();
+                if (speedIndex != 1) applyPlaybackSpeed();
                 if (pendingSeekMs >= 0) {
                     try {
                         videoView.seekTo(pendingSeekMs);
@@ -683,6 +728,7 @@ final class VideoPlayerOverlay {
                         player.setLooping(isGif);
                         float vol = (isGif || muted) ? 0f : 1f;
                         player.setVolume(vol, vol);
+                        if (speedIndex != 1) applyPlaybackSpeed();
                         fallbackVideoWidth = player.getVideoWidth();
                         fallbackVideoHeight = player.getVideoHeight();
                         applyFallbackTransform(tv, fallbackVideoWidth, fallbackVideoHeight);
@@ -1014,6 +1060,38 @@ final class VideoPlayerOverlay {
         controls.addView(timeLabel, tp);
 
         controls.addView(new View(activity), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        speedBtn = new TextView(activity);
+        speedBtn.setText(formatSpeed(SPEED_OPTIONS[speedIndex]));
+        speedBtn.setTextSize(12);
+        speedBtn.setTextColor(Color.WHITE);
+        speedBtn.setTypeface(Fonts.openSans(activity, true));
+        speedBtn.setGravity(Gravity.CENTER);
+        speedBtn.setPadding(dp(8), dp(4), dp(8), dp(4));
+        speedBtn.setBackground(HarpyButtons.transparentRipple(activity, theme, 12));
+        HarpyA11y.button(speedBtn, HarpyI18n.t("video.speed", "playback speed"));
+        speedBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                speedIndex = (speedIndex + 1) % SPEED_OPTIONS.length;
+                updateSpeedButtonLabel();
+                applyPlaybackSpeed();
+                scheduleAutoHide();
+            }
+        });
+        controls.addView(speedBtn, new LinearLayout.LayoutParams(-2, dp(32)));
+
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            pipBtn = controlIconButton(HarpyIcons.Icon.RECT_DOCK,
+                    new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            if (pipListener != null) pipListener.onPipRequested();
+                        }
+                    });
+            HarpyA11y.button(pipBtn, HarpyI18n.t("video.pip", "picture-in-picture"));
+            controls.addView(pipBtn);
+        }
 
         qualityBtn = controlIconButton(HarpyIcons.Icon.VIDEO_SETTINGS,
                 new View.OnClickListener() {
@@ -1523,6 +1601,37 @@ final class VideoPlayerOverlay {
         if (overlay != null && overlay.getParent() instanceof ViewGroup) {
             ((ViewGroup) overlay.getParent()).removeView(overlay);
         }
+    }
+
+    private void updateSpeedButtonLabel() {
+        if (speedBtn != null && speedIndex >= 0 && speedIndex < SPEED_OPTIONS.length) {
+            speedBtn.setText(formatSpeed(SPEED_OPTIONS[speedIndex]));
+        }
+    }
+
+    private void applyPlaybackSpeed() {
+        if (android.os.Build.VERSION.SDK_INT < 23 || isGif) return;
+        MediaPlayer mp = activePlayer != null ? activePlayer : fallbackPlayer;
+        if (mp == null) return;
+        try {
+            boolean wasPlaying = mp.isPlaying();
+            android.media.PlaybackParams params = mp.getPlaybackParams();
+            params.setSpeed(SPEED_OPTIONS[speedIndex]);
+            mp.setPlaybackParams(params);
+            if (!wasPlaying && mp.isPlaying()) {
+                mp.pause();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static String formatSpeed(float speed) {
+        if (Math.abs(speed - 0.5f) < 0.01f) return "0.5x";
+        if (Math.abs(speed - 1.0f) < 0.01f) return "1x";
+        if (Math.abs(speed - 1.25f) < 0.01f) return "1.25x";
+        if (Math.abs(speed - 1.5f) < 0.01f) return "1.5x";
+        if (Math.abs(speed - 2.0f) < 0.01f) return "2x";
+        return String.format(Locale.US, "%.2fx", Float.valueOf(speed));
     }
 
     private static String formatMs(int ms) {

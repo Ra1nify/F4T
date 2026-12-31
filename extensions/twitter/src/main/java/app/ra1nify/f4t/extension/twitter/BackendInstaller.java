@@ -406,6 +406,22 @@ final class BackendInstaller {
                             }
 
                             @Override
+                            public void startGroupCall(
+                                    String conversationId, String groupTitle, boolean audioOnly,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                XChatBridge.startGroupCall(conversationId, groupTitle, audioOnly,
+                                        boolAdapter(callback, "group_call_failed"));
+                            }
+
+                            @Override
+                            public void joinCallLink(
+                                    String url,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                XChatBridge.joinCallLink(url,
+                                        boolAdapter(callback, "join_call_failed"));
+                            }
+
+                            @Override
                             public void acceptMessageRequest(
                                     String conversationId,
                                     final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
@@ -475,7 +491,18 @@ final class BackendInstaller {
                                     android.content.Context context, String targetConversationId,
                                     MessagesModel.Message message,
                                     final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
-                                XChatBridge.forwardMessage(context, targetConversationId, message,
+                                XChatBridge.forwardMessage(context, "", targetConversationId,
+                                        message, boolAdapter(callback, "forward_failed"));
+                            }
+
+                            @Override
+                            public void forwardMessage(
+                                    android.content.Context context, String sourceConversationId,
+                                    java.util.List<String> targetConversationIds,
+                                    MessagesModel.Message message,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                XChatBridge.forwardMessageToMany(context, sourceConversationId,
+                                        targetConversationIds, message,
                                         boolAdapter(callback, "forward_failed"));
                             }
 
@@ -728,6 +755,122 @@ final class BackendInstaller {
                                                     boolean ok = res.ok && app.ra1nify.f4t.extension.twitter.stock.TwitterJsonParser.isXChatMutationOk(res.json, "xchat_disable_group_invite");
                                                     if (ok) {
                                                         app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, Boolean.TRUE);
+                                                    } else {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.toBackendError(res));
+                                                    }
+                                                } catch (Throwable t) {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                            callback,
+                                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                                                    t.getMessage()));
+                                                }
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void fetchXChatNumber(
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.XChatNumberInfo> callback) {
+                                if (callback == null) return;
+                                final long uid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.runBackground(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                try {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.HttpJsonResult res =
+                                                            app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.executeGraphqlPostRead(
+                                                                    uid, "getXChatNumber", new org.json.JSONObject());
+                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.XChatNumberInfo info =
+                                                            res.ok
+                                                                    ? app.ra1nify.f4t.extension.twitter.stock.TwitterJsonParser.parseXChatNumber(
+                                                                            res.json, "xchat_x_number")
+                                                                    : null;
+                                                    if (info != null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, info);
+                                                    } else {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.toBackendError(res));
+                                                    }
+                                                } catch (Throwable t) {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                            callback,
+                                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                                                    t.getMessage()));
+                                                }
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void updateXChatNumberPermissions(
+                                    final boolean enabled, final String visibility,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.XChatNumberInfo> callback) {
+                                final long uid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.runBackground(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                try {
+                                                    org.json.JSONObject vars = new org.json.JSONObject();
+                                                    vars.put("enabled", enabled);
+                                                    vars.put("privilege", "MESSAGES_AND_CALLS");
+                                                    vars.put("visibility",
+                                                            visibility != null && !visibility.isEmpty()
+                                                                    ? visibility : org.json.JSONObject.NULL);
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.HttpJsonResult res =
+                                                            app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.executeGraphqlPost(
+                                                                    uid, "updateXChatNumber", vars);
+                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.XChatNumberInfo info =
+                                                            res.ok
+                                                                    ? app.ra1nify.f4t.extension.twitter.stock.TwitterJsonParser.parseXChatNumber(
+                                                                            res.json, "xchat_update_x_number_permissions")
+                                                                    : null;
+                                                    if (info != null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, info);
+                                                    } else {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.toBackendError(res));
+                                                    }
+                                                } catch (Throwable t) {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                            callback,
+                                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                                                    t.getMessage()));
+                                                }
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void rotateXChatNumber(
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.XChatNumberInfo> callback) {
+                                final long uid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.runBackground(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                try {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.HttpJsonResult res =
+                                                            app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.executeGraphqlPost(
+                                                                    uid, "rotateXChatNumber", new org.json.JSONObject());
+                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.XChatNumberInfo info =
+                                                            res.ok
+                                                                    ? app.ra1nify.f4t.extension.twitter.stock.TwitterJsonParser.parseXChatNumber(
+                                                                            res.json, "xchat_rotate_x_number")
+                                                                    : null;
+                                                    if (info != null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, info);
                                                     } else {
                                                         app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
                                                                 callback,

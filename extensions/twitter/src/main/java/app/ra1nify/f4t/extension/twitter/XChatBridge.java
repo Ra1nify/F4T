@@ -295,52 +295,129 @@ final class XChatBridge {
     }
 
     /** Forwards a message (including encrypted media attachment when present) to targetConvId. */
-    static void forwardMessage(final Context context, final String targetConversationId,
+    static void forwardMessage(final Context context, final String sourceConversationId,
+                               final String targetConversationId,
                                final MessagesModel.Message message,
                                final BoolCallback callback) {
-        if (targetConversationId == null || targetConversationId.isEmpty() || message == null) {
+        if (targetConversationId == null || targetConversationId.isEmpty()) {
+            notifyBool(callback, false, "invalid_forward");
+            return;
+        }
+        forwardMessageToMany(context, sourceConversationId,
+                java.util.Collections.singletonList(targetConversationId), message, callback);
+    }
+
+    /**
+     * Forwards a message (including encrypted media attachment when present) to up to 5
+     * target conversations. Encrypted media is decrypted once using {@code sourceConversationId}.
+     */
+    static void forwardMessageToMany(final Context context, final String sourceConversationId,
+                                     final List<String> targetConversationIds,
+                                     final MessagesModel.Message message,
+                                     final BoolCallback callback) {
+        final List<String> targets = new java.util.ArrayList<String>();
+        if (targetConversationIds != null) {
+            java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<String>();
+            for (int i = 0; i < targetConversationIds.size() && seen.size() < 5; i++) {
+                String id = targetConversationIds.get(i);
+                if (id != null) {
+                    String trimmed = id.trim();
+                    if (!trimmed.isEmpty()) seen.add(trimmed);
+                }
+            }
+            targets.addAll(seen);
+        }
+        if (targets.isEmpty() || message == null) {
             notifyBool(callback, false, "invalid_forward");
             return;
         }
         final String text = message.text != null ? message.text.trim() : "";
-        if (message.attachments != null && !message.attachments.isEmpty()) {
-            final MessagesModel.Attachment att = message.attachments.get(0);
-            if (att != null && att.localPath != null && !att.localPath.isEmpty()) {
-                File f = new File(att.localPath);
-                if (f.exists() && f.length() > 0L) {
-                    String mime = guessMimeForAttachment(att);
-                    sendMedia(context, targetConversationId, Uri.fromFile(f), mime, text, callback);
-                    return;
-                }
-            }
-            if (att != null && att.url != null && !att.url.isEmpty() && context != null) {
-                resolveEncryptedMedia(context, targetConversationId, message, att,
-                        new MediaCallback() {
-                            @Override
-                            public void onResolved(String path) {
-                                if (path != null && !path.isEmpty()) {
-                                    File f = new File(path);
-                                    if (f.exists() && f.length() > 0L) {
-                                        sendMedia(context, targetConversationId, Uri.fromFile(f),
-                                                guessMimeForAttachment(att), text, callback);
-                                        return;
-                                    }
-                                }
-                                if (!text.isEmpty()) {
-                                    sendText(targetConversationId, text, callback);
-                                } else {
-                                    notifyBool(callback, false, "media_resolve_failed");
-                                }
-                            }
-                        });
+        final MessagesModel.Attachment att =
+                (message.attachments != null && !message.attachments.isEmpty())
+                        ? message.attachments.get(0) : null;
+        if (att != null && att.localPath != null && !att.localPath.isEmpty()) {
+            File f = new File(att.localPath);
+            if (f.exists() && f.length() > 0L) {
+                fanOutMediaForward(context, targets, f, guessMimeForAttachment(att), text, callback);
                 return;
             }
+        }
+        if (att != null && att.url != null && !att.url.isEmpty() && context != null) {
+            final String decryptConvId =
+                    (sourceConversationId != null && !sourceConversationId.isEmpty())
+                            ? sourceConversationId : targets.get(0);
+            resolveEncryptedMedia(context, decryptConvId, message, att,
+                    new MediaCallback() {
+                        @Override
+                        public void onResolved(String path) {
+                            if (path != null && !path.isEmpty()) {
+                                File f = new File(path);
+                                if (f.exists() && f.length() > 0L) {
+                                    fanOutMediaForward(context, targets, f,
+                                            guessMimeForAttachment(att), text, callback);
+                                    return;
+                                }
+                            }
+                            if (!text.isEmpty()) {
+                                fanOutTextForward(targets, text, callback);
+                            } else {
+                                notifyBool(callback, false, "media_resolve_failed");
+                            }
+                        }
+                    });
+            return;
         }
         if (text.isEmpty()) {
             notifyBool(callback, false, "empty");
             return;
         }
-        sendText(targetConversationId, text, callback);
+        fanOutTextForward(targets, text, callback);
+    }
+
+    private static void fanOutMediaForward(final Context context, final List<String> targets,
+                                           final File file, final String mime,
+                                           final String text, final BoolCallback callback) {
+        final int total = targets.size();
+        final java.util.concurrent.atomic.AtomicInteger remaining =
+                new java.util.concurrent.atomic.AtomicInteger(total);
+        final java.util.concurrent.atomic.AtomicInteger okCount =
+                new java.util.concurrent.atomic.AtomicInteger(0);
+        final Uri uri = Uri.fromFile(file);
+        for (int i = 0; i < total; i++) {
+            final String targetId = targets.get(i);
+            sendMedia(context, targetId, uri, mime, text, new BoolCallback() {
+                @Override
+                public void onResult(boolean ok, String detail) {
+                    if (ok) okCount.incrementAndGet();
+                    if (remaining.decrementAndGet() == 0) {
+                        int succ = okCount.get();
+                        notifyBool(callback, succ > 0, succ + "/" + total);
+                    }
+                }
+            });
+        }
+    }
+
+    private static void fanOutTextForward(final List<String> targets, final String text,
+                                          final BoolCallback callback) {
+        final int total = targets.size();
+        final java.util.concurrent.atomic.AtomicInteger remaining =
+                new java.util.concurrent.atomic.AtomicInteger(total);
+        final java.util.concurrent.atomic.AtomicInteger okCount =
+                new java.util.concurrent.atomic.AtomicInteger(0);
+        for (int i = 0; i < total; i++) {
+            final String targetId = targets.get(i);
+            sendText(targetId, text, new BoolCallback() {
+                @Override
+                public void onResult(boolean ok, String detail) {
+                    if (ok) okCount.incrementAndGet();
+                    if (remaining.decrementAndGet() == 0) {
+                        int succ = okCount.get();
+                        notifyBool(callback, succ > 0, succ + "/" + total);
+                    }
+                }
+            });
+        }
     }
 
     private static String guessMimeForAttachment(MessagesModel.Attachment att) {
@@ -1633,6 +1710,186 @@ final class XChatBridge {
                     }
                 } catch (Throwable t) {
                     Log.w(TAG, "XChat startCall failed", t);
+                    if (done.compareAndSet(false, true)) {
+                        notifyBool(cb, false, t.getMessage());
+                    }
+                }
+            }
+        });
+    }
+
+    /** Launches a group audio or video call via host {@code com.x.calling.navigator.b0.m(...)}. */
+    static void startGroupCall(final String conversationId, final String groupTitle,
+                               final boolean audioOnly, final BoolCallback cb) {
+        final java.util.concurrent.atomic.AtomicBoolean done =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        if (conversationId == null || conversationId.isEmpty()) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "invalid_conversation_id");
+            }
+            return;
+        }
+        final long activeUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+        final String navClassName = getClassName("callingNavigator");
+        if (navClassName == null || navClassName.isEmpty() || activeUid <= 0L) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "calling_navigator_unavailable");
+            }
+            return;
+        }
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object navigator = app.ra1nify.f4t.extension.twitter.stock.StockUserGraph
+                            .resolveUserObjectByClass(activeUid, navClassName);
+                    if (navigator == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "calling_navigator_unavailable");
+                        }
+                        return;
+                    }
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (convIdObj == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "conv_id_wrap_failed");
+                        }
+                        return;
+                    }
+                    Method target = null;
+                    for (Method m : navigator.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers())) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 4 && p[0].isInstance(convIdObj)
+                                && p[1] == String.class
+                                && (p[2] == boolean.class || p[2] == Boolean.class)
+                                && p[3].isInterface()) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "start_group_call_method_unavailable");
+                        }
+                        return;
+                    }
+                    Class<?> fn1 = target.getParameterTypes()[3];
+                    Object navCb = Proxy.newProxyInstance(
+                            fn1.getClassLoader(), new Class<?>[]{fn1},
+                            new InvocationHandler() {
+                                @Override
+                                public Object invoke(Object proxy, Method method, Object[] args) {
+                                    if ("invoke".equals(method.getName())) {
+                                        Object route = (args != null && args.length > 0)
+                                                ? args[0] : null;
+                                        if (route != null) {
+                                            Log.i(TAG, "XChat startGroupCall route=" + route);
+                                            if (done.compareAndSet(false, true)) {
+                                                notifyBool(cb, true, audioOnly ? "audio" : "video");
+                                            }
+                                        }
+                                    }
+                                    return null;
+                                }
+                            });
+                    target.setAccessible(true);
+                    target.invoke(navigator, convIdObj,
+                            groupTitle != null ? groupTitle : "",
+                            Boolean.valueOf(audioOnly), navCb);
+                    if (done.compareAndSet(false, true)) {
+                        notifyBool(cb, true, audioOnly ? "audio" : "video");
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat startGroupCall failed", t);
+                    if (done.compareAndSet(false, true)) {
+                        notifyBool(cb, false, t.getMessage());
+                    }
+                }
+            }
+        });
+    }
+
+    /** Joins a call link via host {@code com.x.calling.navigator.b0.v(String, Function1)}. */
+    static void joinCallLink(final String url, final BoolCallback cb) {
+        final java.util.concurrent.atomic.AtomicBoolean done =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        if (url == null || url.trim().isEmpty()) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "invalid_call_link");
+            }
+            return;
+        }
+        final String trimmed = url.trim();
+        final long activeUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+        final String navClassName = getClassName("callingNavigator");
+        if (navClassName == null || navClassName.isEmpty() || activeUid <= 0L) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "calling_navigator_unavailable");
+            }
+            return;
+        }
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object navigator = app.ra1nify.f4t.extension.twitter.stock.StockUserGraph
+                            .resolveUserObjectByClass(activeUid, navClassName);
+                    if (navigator == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "calling_navigator_unavailable");
+                        }
+                        return;
+                    }
+                    Method target = null;
+                    for (Method m : navigator.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers())) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        Class<?> ret = m.getReturnType();
+                        if (p.length == 2 && p[0] == String.class && p[1].isInterface()
+                                && (ret == boolean.class || ret == Boolean.class)) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "join_call_method_unavailable");
+                        }
+                        return;
+                    }
+                    Class<?> fn1 = target.getParameterTypes()[1];
+                    Object navCb = Proxy.newProxyInstance(
+                            fn1.getClassLoader(), new Class<?>[]{fn1},
+                            new InvocationHandler() {
+                                @Override
+                                public Object invoke(Object proxy, Method method, Object[] args) {
+                                    if ("invoke".equals(method.getName())) {
+                                        Object route = (args != null && args.length > 0)
+                                                ? args[0] : null;
+                                        if (route != null) {
+                                            Log.i(TAG, "XChat joinCallLink route=" + route);
+                                            if (done.compareAndSet(false, true)) {
+                                                notifyBool(cb, true, "joined");
+                                            }
+                                        }
+                                    }
+                                    return null;
+                                }
+                            });
+                    target.setAccessible(true);
+                    Object result = target.invoke(navigator, trimmed, navCb);
+                    if (Boolean.TRUE.equals(result)) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, true, "joined");
+                        }
+                    } else {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "invalid_call_link");
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat joinCallLink failed", t);
                     if (done.compareAndSet(false, true)) {
                         notifyBool(cb, false, t.getMessage());
                     }

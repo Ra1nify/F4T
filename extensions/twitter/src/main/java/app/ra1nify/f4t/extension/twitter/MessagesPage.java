@@ -1275,6 +1275,21 @@ final class MessagesPage implements HarpyPage {
         });
         box.addView(inviteRow);
 
+        TextView callLinkRow = new TextView(activity);
+        callLinkRow.setText("+ " + HarpyI18n.t("chat.join_call_link", "join call link"));
+        callLinkRow.setTextSize(13);
+        callLinkRow.setTypeface(Fonts.openSans(activity, true));
+        callLinkRow.setTextColor(theme.secondary);
+        callLinkRow.setPadding(dp(6), dp(2), dp(6), dp(10));
+        callLinkRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (newDmHolder[0] != null) newDmHolder[0].dismiss();
+                showJoinCallLinkDialog();
+            }
+        });
+        box.addView(callLinkRow);
+
         final android.widget.EditText searchBox = new android.widget.EditText(activity);
         searchBox.setHint(HarpyI18n.t("messages.new_dm_hint", "search people by @handle or name"));
         searchBox.setTextSize(15);
@@ -1446,6 +1461,80 @@ final class MessagesPage implements HarpyPage {
             }
         }
         return new InviteLinkTarget(false, trimmed, "", "");
+    }
+
+    /** Shows a dialog to enter and join a call link (call.x.com/... or raw slug). */
+    private void showJoinCallLinkDialog() {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+
+        final android.widget.EditText input = new android.widget.EditText(activity);
+        input.setHint(HarpyI18n.t("chat.join_call_link_hint",
+                "paste call.x.com link or call code"));
+        input.setTextSize(14);
+        input.setTypeface(Fonts.openSans(activity, false));
+        input.setTextColor(theme.text);
+        input.setHintTextColor(theme.subtext);
+        input.setSingleLine(true);
+        box.addView(HarpyInputs.wrapClearable(activity, input, theme, null),
+                new LinearLayout.LayoutParams(-1, -2));
+
+        new HarpyDialog.Builder(activity, theme)
+                .tag("f4t_join_call_link_dialog")
+                .title(HarpyI18n.t("chat.join_call_link", "join call link"))
+                .view(box)
+                .negativeButton(HarpyI18n.t("common.cancel", "cancel"), null)
+                .positiveButton(HarpyI18n.t("chat.join_call", "join"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                String raw = input.getText() != null
+                                        ? input.getText().toString().trim() : "";
+                                String normalized = normalizeCallInput(raw);
+                                if (normalized == null) {
+                                    HarpyToast.show(activity, theme,
+                                            HarpyI18n.t("chat.join_call_invalid",
+                                                    "enter a valid call.x.com link"),
+                                            true);
+                                    return;
+                                }
+                                HarpyBackend.get().dm().joinCallLink(normalized,
+                                        new BackendTypes.Callback<Boolean>() {
+                                            @Override
+                                            public void onSuccess(Boolean ok) {
+                                                if (destroyed) return;
+                                                HarpyToast.show(activity, theme,
+                                                        HarpyI18n.t("chat.call_joining",
+                                                                "joining call..."),
+                                                        false);
+                                            }
+
+                                            @Override
+                                            public void onError(BackendTypes.Error err) {
+                                                if (destroyed) return;
+                                                String msg = err != null && err.message != null
+                                                        && "calling_navigator_unavailable".equals(err.message)
+                                                        ? HarpyI18n.t("chat.call_unavailable",
+                                                                "calling unavailable — open in X to place a call")
+                                                        : HarpyI18n.t("chat.join_call_failed",
+                                                                "unable to join call link");
+                                                HarpyToast.show(activity, theme, msg, true);
+                                            }
+                                        });
+                            }
+                        })
+                .show();
+    }
+
+    private static String normalizeCallInput(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        if (!trimmed.contains("/") && !trimmed.contains(".")) {
+            trimmed = "https://call.x.com/" + trimmed;
+        }
+        return HarpyActivity.normalizeCallLinkUrl(trimmed);
     }
 
     /** Shows an in-app dialog to preview/accept a group or 1:1 XChat invite link. */

@@ -57,7 +57,6 @@ final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
         void openRetweeters(TweetModel model);
     }
 
-    private static final String BOOKMARKS_URL = "https://x.com/i/bookmarks";
     private static final long SKELETON_DELAY_MS = 1000L;
     private static final int SKELETON_CARDS = 6;
 
@@ -604,6 +603,7 @@ final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
         listView.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(android.widget.AbsListView view, int scrollState) {
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -1928,35 +1928,26 @@ final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
         emptyText.setGravity(Gravity.CENTER);
         box.addView(emptyText);
 
-        TextView openBtn = new TextView(activity);
-        openBtn.setText(HarpyI18n.t("common.open_in_x", "open in X"));
-        openBtn.setTextSize(15);
-        openBtn.setTypeface(Fonts.comfortaa(activity, false));
-        openBtn.setTextColor(theme.onPrimary);
-        openBtn.setGravity(Gravity.CENTER);
-        openBtn.setPadding(dp(20), dp(10), dp(20), dp(10));
+        TextView refreshBtn = new TextView(activity);
+        refreshBtn.setText(HarpyI18n.t("common.refresh", "refresh"));
+        refreshBtn.setTextSize(15);
+        refreshBtn.setTypeface(Fonts.comfortaa(activity, false));
+        refreshBtn.setTextColor(theme.onPrimary);
+        refreshBtn.setGravity(Gravity.CENTER);
+        refreshBtn.setPadding(dp(20), dp(10), dp(20), dp(10));
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(theme.accent);
         bg.setCornerRadius(dp(16));
-        openBtn.setBackground(bg);
-        openBtn.setOnClickListener(new View.OnClickListener() {
+        refreshBtn.setBackground(bg);
+        refreshBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                String targetUrl = BOOKMARKS_URL;
-                if (showLikes) {
-                    UserModel cur = HarpyAccount.getCurrentUser();
-                    String handle = cur != null && cur.screenName != null
-                            ? cur.screenName.trim() : "";
-                    targetUrl = !handle.isEmpty()
-                            ? "https://x.com/" + handle + "/likes"
-                            : "https://x.com/i/likes";
-                }
-                NavIntents.openUrl(activity, targetUrl);
+                triggerRefresh();
             }
         });
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-2, -2);
         bp.topMargin = dp(16);
-        box.addView(openBtn, bp);
+        box.addView(refreshBtn, bp);
         return box;
     }
 
@@ -2222,6 +2213,7 @@ final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;
@@ -2246,6 +2238,7 @@ final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

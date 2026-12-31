@@ -64,9 +64,24 @@ final class InlineMediaPlayer {
     private static volatile long lastPruneMs;
 
     private static final List<Candidate> PENDING_CANDIDATES = new ArrayList<>();
+    private static final List<AttachedTile> ATTACHED_TILES = new ArrayList<AttachedTile>();
     private static final long CANDIDATE_RETRY_MS = 300L;
     private static final float MIN_VISIBLE_FRACTION = 0.5f;
     private static boolean candidateRetryScheduled;
+
+    private static final class AttachedTile {
+        final WeakReference<FrameLayout> tile;
+        final WeakReference<ImageView> thumb;
+        final String url;
+        final boolean isGif;
+
+        AttachedTile(FrameLayout tile, ImageView thumb, String url, boolean isGif) {
+            this.tile = new WeakReference<FrameLayout>(tile);
+            this.thumb = thumb != null ? new WeakReference<ImageView>(thumb) : null;
+            this.url = url != null ? url : "";
+            this.isGif = isGif;
+        }
+    }
 
     private static final class Candidate {
         final WeakReference<FrameLayout> tile;
@@ -406,6 +421,100 @@ final class InlineMediaPlayer {
                         postRestoreIfCurrent(thumbRef, gen);
                     }
                 });
+    }
+
+    /** Registers a currently attached single-media tile for scroll-idle autoplay selection. */
+    static void registerAttachedTile(FrameLayout tile, ImageView thumb,
+                                     String url, boolean isGif) {
+        if (tile == null || url == null || url.isEmpty()) return;
+        synchronized (ATTACHED_TILES) {
+            for (int i = ATTACHED_TILES.size() - 1; i >= 0; i--) {
+                FrameLayout existing = ATTACHED_TILES.get(i).tile.get();
+                if (existing == null || existing == tile) {
+                    ATTACHED_TILES.remove(i);
+                }
+            }
+            ATTACHED_TILES.add(new AttachedTile(tile, thumb, url, isGif));
+        }
+    }
+
+    /** Unregisters a detached tile and stops playback if it owns the active/pending session. */
+    static void unregisterAttachedTile(FrameLayout tile) {
+        if (tile == null) return;
+        synchronized (ATTACHED_TILES) {
+            for (int i = ATTACHED_TILES.size() - 1; i >= 0; i--) {
+                FrameLayout existing = ATTACHED_TILES.get(i).tile.get();
+                if (existing == null || existing == tile) {
+                    ATTACHED_TILES.remove(i);
+                }
+            }
+        }
+        detachFromTile(tile);
+    }
+
+    /** Coordinates inline autoplay with ListView scroll state transitions. */
+    static void onScrollStateChanged(int scrollState) {
+        if (scrollState == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_FLING) {
+            pauseAll();
+        } else if (scrollState == android.widget.AbsListView.OnScrollListener.SCROLL_STATE_IDLE) {
+            onScrollIdle();
+        }
+    }
+
+    /** Picks the most visible centered attached tile (>= 50% visible) once scrolling settles. */
+    static void onScrollIdle() {
+        List<AttachedTile> snapshot;
+        synchronized (ATTACHED_TILES) {
+            for (int i = ATTACHED_TILES.size() - 1; i >= 0; i--) {
+                FrameLayout t = ATTACHED_TILES.get(i).tile.get();
+                if (t == null || !t.isAttachedToWindow()) {
+                    ATTACHED_TILES.remove(i);
+                }
+            }
+            snapshot = new ArrayList<AttachedTile>(ATTACHED_TILES);
+        }
+        AttachedTile best = null;
+        FrameLayout bestTile = null;
+        float bestDist = Float.MAX_VALUE;
+        float bestFraction = 0f;
+        android.graphics.Rect rect = new android.graphics.Rect();
+        for (int i = 0; i < snapshot.size(); i++) {
+            AttachedTile entry = snapshot.get(i);
+            FrameLayout tile = entry.tile.get();
+            if (tile == null || !tile.isAttachedToWindow() || !tile.isShown()) continue;
+            int w = tile.getWidth();
+            int h = tile.getHeight();
+            if (w <= 0 || h <= 0) continue;
+            Context ctx = tile.getContext();
+            if (ctx == null || !shouldAutoplay(ctx, entry.isGif)) continue;
+            if (!tile.getGlobalVisibleRect(rect)) continue;
+            float visibleFraction = (float) Math.max(0, rect.height()) / (float) h;
+            if (visibleFraction < MIN_VISIBLE_FRACTION) continue;
+            View root = tile.getRootView();
+            int rootH = (root != null && root.getHeight() > 0) ? root.getHeight() : rect.bottom;
+            float dist = Math.abs(rect.exactCenterY() - rootH * 0.5f);
+            boolean better = (best == null)
+                    || (dist < bestDist - 1f)
+                    || (Math.abs(dist - bestDist) <= 1f && visibleFraction > bestFraction);
+            if (better) {
+                best = entry;
+                bestTile = tile;
+                bestDist = dist;
+                bestFraction = visibleFraction;
+            }
+        }
+        if (best != null && bestTile != null) {
+            if (!isAlreadyActiveFor(bestTile, best.url)
+                    && !isAlreadyPendingFor(bestTile, best.url)) {
+                ImageView thumb = best.thumb != null ? best.thumb.get() : null;
+                attachIfEligible(bestTile, thumb, best.url, best.isGif);
+            }
+            return;
+        }
+        FrameLayout active = activeTileRef != null ? activeTileRef.get() : null;
+        if (active != null && !isMostlyVisible(active)) {
+            pauseAll();
+        }
     }
 
     /** Stops and releases inline playback if the given tile owns the active or pending session. */

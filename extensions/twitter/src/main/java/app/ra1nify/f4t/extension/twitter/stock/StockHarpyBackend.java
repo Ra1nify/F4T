@@ -30,7 +30,11 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
         boolean isHidePromotedEnabled();
     }
 
-    private static final String ACCOUNT_SETTINGS_URL = "https://api.x.com/1.1/account/settings.json";
+    private static final String ACCOUNT_SETTINGS_URL =
+            "https://api.x.com/1.1/account/settings.json"
+                    + "?include_universal_quality_filtering=true"
+                    + "&include_nsfw_user_flag=true"
+                    + "&include_alt_text_compose=true";
     private static final String POLL_VOTE_URL = "https://caps.twitter.com/v2/capi/passthrough/1";
     static final String TAG = "F4TStockP0";
 
@@ -648,19 +652,26 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
         @Override
         public void translateText(final String text, final String destinationLang,
                                   final BackendTypes.Callback<BackendTypes.TranslationResult> callback) {
+            translateText(text, destinationLang, "google", callback);
+        }
+
+        @Override
+        public void translateText(final String text, final String destinationLang,
+                                  final String provider,
+                                  final BackendTypes.Callback<BackendTypes.TranslationResult> callback) {
             StockHttpJsonEngine.runBackground(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                    BackendTypes.TranslationResult tr =
-                            translateTextViaGoogle(text, destinationLang);
-                    if (tr == null) {
-                        StockHttpJsonEngine.postError(callback,
-                                BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN,
-                                        "translation unavailable"));
-                        return;
-                    }
-                    StockHttpJsonEngine.postSuccess(callback, tr);
+                        BackendTypes.TranslationResult tr =
+                                StockTextTranslator.translate(provider, text, destinationLang);
+                        if (tr == null) {
+                            StockHttpJsonEngine.postError(callback,
+                                    BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN,
+                                            "translation unavailable"));
+                            return;
+                        }
+                        StockHttpJsonEngine.postSuccess(callback, tr);
                     } catch (Throwable t) {
                         Log.w(TAG, "backend task failed", t);
                         StockHttpJsonEngine.postError(callback,
@@ -1472,21 +1483,31 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
         @Override
         public void updateStringSetting(final String key, final String value,
                                         final BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
+            Map<String, String> params = new HashMap<>();
+            params.put(key, value);
+            updateSettings(params, callback);
+        }
+
+        @Override
+        public void updateSettings(final Map<String, String> params,
+                                   final BackendTypes.Callback<BackendTypes.AccountSettings> callback) {
             final long uid = env.getActiveUserId();
+            final Map<String, String> bodyParams = params != null
+                    ? new HashMap<>(params) : new HashMap<String, String>();
             StockHttpJsonEngine.runBackground(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                    Map<String, String> params = new HashMap<>();
-                    params.put(key, value);
-                    StockHttpJsonEngine.HttpJsonResult res =
-                            StockHttpJsonEngine.executeRestPostForm(uid, ACCOUNT_SETTINGS_URL, params);
-                    if (!res.ok) {
-                        StockHttpJsonEngine.postError(callback, StockHttpJsonEngine.toBackendError(res));
-                        return;
-                    }
-                    StockHttpJsonEngine.postSuccess(callback,
-                            TwitterJsonParser.parseAccountSettings(res.json));
+                        StockHttpJsonEngine.HttpJsonResult res =
+                                StockHttpJsonEngine.executeRestPostForm(
+                                        uid, ACCOUNT_SETTINGS_URL, bodyParams);
+                        if (!res.ok) {
+                            StockHttpJsonEngine.postError(callback,
+                                    StockHttpJsonEngine.toBackendError(res));
+                            return;
+                        }
+                        StockHttpJsonEngine.postSuccess(callback,
+                                TwitterJsonParser.parseAccountSettings(res.json));
                     } catch (Throwable t) {
                         Log.w(TAG, "backend task failed", t);
                         StockHttpJsonEngine.postError(callback,
@@ -1499,50 +1520,6 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
     }
 
     // ---- Helpers ----
-
-    private static BackendTypes.TranslationResult translateTextViaGoogle(String text,
-                                                                         String targetLang) {
-        if (text == null || text.trim().isEmpty()) return null;
-        try {
-            String tl = normalizeGoogleTargetLang(targetLang);
-            String urlStr = "https://translate.googleapis.com/translate_a/single"
-                    + "?client=gtx&sl=auto&tl=" + java.net.URLEncoder.encode(tl, "UTF-8")
-                    + "&dt=t&ie=UTF-8&oe=UTF-8&q=" + java.net.URLEncoder.encode(text, "UTF-8");
-            byte[] bytes = StockHttpJsonEngine.fetchUnsignedBytes(urlStr);
-            if (bytes == null) return null;
-            JSONArray root = new JSONArray(
-                    new String(bytes, java.nio.charset.StandardCharsets.UTF_8));
-            JSONArray segments = root.optJSONArray(0);
-            if (segments == null || segments.length() == 0) return null;
-            StringBuilder translated = new StringBuilder();
-            for (int i = 0; i < segments.length(); i++) {
-                JSONArray seg = segments.optJSONArray(i);
-                if (seg != null) {
-                    String piece = seg.optString(0, "");
-                    if (!piece.isEmpty() && !"null".equals(piece)) translated.append(piece);
-                }
-            }
-            String finalText = translated.toString().trim();
-            if (finalText.isEmpty()) return null;
-            String src = root.optString(2, "");
-            return new BackendTypes.TranslationResult(
-                    finalText, "null".equals(src) ? "" : src);
-        } catch (Throwable t) {
-            return null;
-        }
-    }
-
-    private static String normalizeGoogleTargetLang(String lang) {
-        if (lang == null || lang.trim().isEmpty()) return "en";
-        String l = lang.trim().replace('_', '-');
-        String lower = l.toLowerCase(java.util.Locale.ROOT);
-        if (lower.startsWith("zh-tw") || lower.startsWith("zh-hk") || lower.contains("hant")) {
-            return "zh-TW";
-        }
-        if (lower.startsWith("zh")) return "zh-CN";
-        int dash = l.indexOf('-');
-        return dash > 0 ? l.substring(0, dash) : l;
-    }
 
     static boolean hasGraphqlErrors(JSONObject json) {
         if (json == null) return false;

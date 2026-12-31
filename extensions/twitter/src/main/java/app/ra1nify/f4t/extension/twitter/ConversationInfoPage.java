@@ -211,36 +211,19 @@ final class ConversationInfoPage implements HarpyPage {
     }
 
     private View buildHeader() {
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(8), dp(6), dp(16), dp(6));
-
-        backIcon = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON,
-                dp(20), theme.accent);
-        backIcon.setPadding(dp(10), dp(10), dp(10), dp(10));
-        backIcon.setBackground(HarpyButtons.transparentRipple(activity, theme, 20));
-        HarpyA11y.button(backIcon, HarpyI18n.t("common.back", "back"));
-        backIcon.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (host != null) host.onConversationInfoBack();
-            }
-        });
-        header.addView(backIcon, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
-        headerTitle = new TextView(activity);
-        headerTitle.setText(HarpyI18n.t("dm.conversation_info", "conversation info"));
-        headerTitle.setTextSize(17 + theme.fontDelta);
-        headerTitle.setTypeface(Fonts.comfortaa(activity, true));
-        headerTitle.setTextColor(theme.text);
-        headerTitle.setSingleLine(true);
-        headerTitle.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
-        tlp.leftMargin = dp(8);
-        header.addView(headerTitle, tlp);
-
-        return header;
+        HarpyPageHeader.Parts parts = HarpyPageHeader.build(
+                activity, theme,
+                HarpyI18n.t("dm.conversation_info", "conversation info"),
+                true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (host != null) host.onConversationInfoBack();
+                    }
+                });
+        backIcon = parts.backView;
+        headerTitle = parts.titleView;
+        return parts.root;
     }
 
     private void renderBody() {
@@ -603,7 +586,7 @@ final class ConversationInfoPage implements HarpyPage {
 
         TextView vanishNote = new TextView(activity);
         vanishNote.setText(HarpyI18n.t("dm.vanish_local_note",
-                "saved locally for display. server-side vanishing timer is configured in X."));
+                "syncs disappearing message timer with XChat server."));
         vanishNote.setTextSize(12 + theme.fontDelta);
         vanishNote.setTypeface(Fonts.openSans(activity, false));
         vanishNote.setTextColor(theme.subtext);
