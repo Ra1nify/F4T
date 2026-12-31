@@ -17,10 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Native Harpy dialogs for X-managed notification settings:
- * email, push, SMS, universal quality filter, and advanced muted filters.
- */
+/** Dialogs for email, push, SMS, quality filter, and muted filter settings. */
 final class NotificationChannelDialogs {
 
     interface LifecycleCheck {

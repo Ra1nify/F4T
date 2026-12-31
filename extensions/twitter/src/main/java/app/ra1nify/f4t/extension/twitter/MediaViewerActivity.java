@@ -29,7 +29,7 @@ import java.util.Locale;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/** Full-screen media viewer: fit-centered zoomable images, drag-dismiss, paging, simple video. */
+/** Full-screen media viewer for images and video. */
 public final class MediaViewerActivity extends Activity {
 
     private ArrayList<String> urls = new ArrayList<>();
@@ -195,7 +195,7 @@ public final class MediaViewerActivity extends Activity {
             int autoplayMode = prefs.getBoolean("dataSaver", false) ? 2 : (isGif
                     ? prefs.getInt("autoplayGifsMode", 1)
                     : prefs.getInt("autoplayVideosMode", 2));
-            // Always auto-play GIFs once explicitly opened fullscreen in MediaViewerActivity.
+            // Auto-play GIFs in fullscreen viewer.
             boolean autoPlay = isGif || autoplayMode == 0 || (autoplayMode == 1 && isOnWifi());
             boolean muted = isGif || prefs.getBoolean("startVideoMuted", false);
             videoOverlay.show();
@@ -735,7 +735,7 @@ public final class MediaViewerActivity extends Activity {
 
         ZoomableImageView(Context context) {
             super(context);
-            // Hardware layers ghost when matrix + view translation combine during drags.
+            // Disable hardware layer during drags.
             setLayerType(View.LAYER_TYPE_NONE, null);
             setScaleType(ScaleType.MATRIX);
             setClickable(true);
@@ -817,7 +817,7 @@ public final class MediaViewerActivity extends Activity {
         @Override
         public boolean onTouchEvent(MotionEvent event) {
             int action = event.getActionMasked();
-            // Cancel before detectors so a double-tap started by this DOWN is not cancelled by it.
+            // Reset detectors on touch down.
             if (action == MotionEvent.ACTION_DOWN) {
                 cancelZoomAnimator();
                 cancelSpringAnimator();

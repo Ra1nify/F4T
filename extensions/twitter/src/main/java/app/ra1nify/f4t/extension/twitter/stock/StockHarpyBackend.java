@@ -18,10 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Stock X backend implementation backed exclusively by StockHttpJsonEngine (signed OkHttpClient)
- * and TwitterJsonParser (lossless JSONObject parsing).
- */
+/** Stock X backend implementation over StockHttpJsonEngine and TwitterJsonParser. */
 public final class StockHarpyBackend implements HarpyBackend.Provider {
 
     public interface ActiveUserProvider {
@@ -150,8 +147,7 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
                                 opKey = "homeTimeline";
                                 break;
                             case HOME_FOLLOWING:
-                                // 12.53 HomeTimelineLatest (home_latest_timeline) is the
-                                // chronological Following feed; HomeTimeline is For You.
+                                // home_latest_timeline is Following; HomeTimeline is For You.
                                 opKey = "homeTimelineLatest";
                                 break;
                             case BOOKMARKS:
@@ -1194,8 +1190,7 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
                         StockHttpJsonEngine.postError(callback, StockHttpJsonEngine.toBackendError(res));
                         return;
                     }
-                    // The Explore fragment (12.53) only selects page_body timeline ids,
-                    // not trend entries; those arrive via TimelineByIdQuery per segment.
+                    // Explore segment timelines load via TimelineByIdQuery.
                     List<BackendTypes.TrendItem> trends = TwitterJsonParser.parseTrends(res.json);
                     if (trends.isEmpty()) {
                         java.util.Set<String> seenIds = new java.util.HashSet<>();
@@ -1488,7 +1483,7 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
                     return innerId;
                 }
             }
-            // A single segment is unambiguous; with several, never guess another tab.
+            // Select the only segment when unambiguous.
             return timelines.length() == 1 ? onlyId : "";
         }
         return pageBody.optString("id", "").trim();
@@ -1697,11 +1692,7 @@ public final class StockHarpyBackend implements HarpyBackend.Provider {
                 "", "", "", false);
     }
 
-    // Extended PostTweetRequestInput for draft/scheduled writes. The 12.53
-    // schema (PostTweetRequestInput) defines status/attachment_url/media_ids/
-    // possibly_sensitive; card/geo/control have no slot there, so they are
-    // accepted here for callers but only emitted when set (CreatePost-style
-    // keys) - verify server leniency before wiring StockComposeService.
+    // Build draft/scheduled request input.
     static JSONObject buildPostTweetRequestInput(String text, long replyToTweetId,
                                                          String quoteUrl, List<String> mediaIds,
                                                          String cardUri, String placeId,

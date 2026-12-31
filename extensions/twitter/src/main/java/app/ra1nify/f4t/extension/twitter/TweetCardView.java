@@ -24,13 +24,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 
-/**
- * One Harpy-style tweet card: header, text, media grid, quoted post, action row.
- *
- * The theme reference is mutable on purpose: adapters recycle card views, so a theme
- * switch must rebind live cards (see {@link #refreshTheme}) instead of waiting for new
- * views to be created.
- */
+/** Tweet card view: header, text, media, quoted post, and actions. */
 final class TweetCardView extends LinearLayout {
 
     interface Listener {
@@ -75,7 +69,7 @@ final class TweetCardView extends LinearLayout {
     private static final java.util.regex.Pattern CASHTAG_PATTERN =
             java.util.regex.Pattern.compile("\\$[A-Za-z][A-Za-z0-9_]{0,14}");
 
-    // Display prefs cached per bind; refreshed in bind() and refreshTheme().
+    // Cached display preferences for this bind.
     private boolean prefHighContrast;
     private boolean prefUnderlineLinks;
     private boolean prefAlwaysShowAltText = true;
@@ -96,12 +90,12 @@ final class TweetCardView extends LinearLayout {
         setPadding(dp(16), dp(12), dp(16), dp(12));
     }
 
-    /** Assigns the theme without rebinding; call before {@link #bind} when recycling. */
+    /** Sets the theme without rebinding. */
     void setTheme(HarpyTheme newTheme) {
         theme = newTheme;
     }
 
-    /** Assigns the theme and rebinds the current model so visible cards update live. */
+    /** Assigns theme and rebinds the current model. */
     void refreshTheme(HarpyTheme newTheme) {
         theme = newTheme;
         refreshDisplayPrefs();
@@ -451,7 +445,7 @@ final class TweetCardView extends LinearLayout {
         } else {
             ImageLoader.load(displayUrl, image, theme);
         }
-        // Attach inline autoplay for single GIF/Video tiles (respects wifi/dataSaver prefs).
+        // Attach inline autoplay to single media tiles.
         if (model.mediaUrls.size() == 1 && ("gif".equals(kind) || "video".equals(kind))) {
             final String playUrl = model.mediaOpenUrl(index);
             final boolean isGifMedia = "gif".equals(kind);
@@ -1121,8 +1115,7 @@ final class TweetCardView extends LinearLayout {
         }
     }
 
-    // One prefs lookup per bind instead of one per getter call; values carry
-    // the same defaults as the old per-call reads when prefs are unavailable.
+    // Cache display preferences per bind.
     private void refreshDisplayPrefs() {
         try {
             android.content.SharedPreferences prefs = getContext()
@@ -1265,8 +1258,7 @@ final class TweetCardView extends LinearLayout {
             return false;
         }
         if (absX > Math.max(touchSlop, dp(24)) && absX > absY * 2.6f) {
-            // Only intercept when the swiped direction has an action assigned;
-            // otherwise leave the gesture to the parent (tab swipe / scrolling).
+            // Intercept swipe when a direction has an action.
             if (SWIPE_ACTION_NONE.equals(swipeAction(dx > 0f))) return false;
             if (!swipeIntercepted) {
                 swipeIntercepted = true;
@@ -1386,10 +1378,7 @@ final class TweetCardView extends LinearLayout {
         }
     }
 
-    /**
-     * Handles single-tap (open link or search cashtag) and 500ms long-press (UrlActionsSheet
-     * for URLs, fires before finger lift) while passing non-entity touches through to the card.
-     */
+    /** Handles link/cashtag taps and long-press URL actions. */
     private final class UrlTouchListener implements View.OnTouchListener {
         private static final long LONG_PRESS_MS = 500L;
         private final TextView textView;
@@ -1623,7 +1612,7 @@ final class TweetCardView extends LinearLayout {
             container.addView(row, rp);
         }
 
-        // Footer metadata: "1,234 votes · final results" / "12h left"
+        // Poll footer metadata.
         StringBuilder meta = new StringBuilder();
         meta.append(HarpyI18n.tf(
                 total == 1 ? "tweet.poll_vote_singular" : "tweet.poll_votes",

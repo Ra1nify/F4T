@@ -9,10 +9,7 @@ import app.ra1nify.f4t.extension.twitter.UserModel;
 import java.io.File;
 import java.util.List;
 
-/**
- * Domain service interfaces defining the strict boundary between the Harpy frontend shell
- * and the underlying Twitter/X data adapter.
- */
+/** Domain service interfaces between the Harpy UI and the data backend. */
 public final class BackendServices {
 
     private BackendServices() {
@@ -165,7 +162,7 @@ public final class BackendServices {
             }
         }
 
-        /** Submits negative timeline feedback via SendUrtFeedback or legacy feedback.json. */
+        /** Submits negative timeline feedback. */
         default void submitNegativeFeedback(String encodedFeedbackRequest,
                                             String feedbackUrl,
                                             String feedbackMetadata,
@@ -244,7 +241,7 @@ public final class BackendServices {
 
         void setFollowing(String userId, boolean follow, BackendTypes.Callback<Boolean> callback);
 
-        /** Sets the server-side per-user retweet visibility (FollowRetweets/UnfollowRetweets). */
+        /** Sets server-side retweet visibility. */
         default void setFollowRetweets(String userId, boolean show,
                                        BackendTypes.Callback<Boolean> callback) {
             if (callback != null) {
@@ -301,7 +298,7 @@ public final class BackendServices {
 
         void removeProfileBanner(BackendTypes.Callback<Boolean> callback);
 
-        /** Fetches self profile analytics rollup for the given trailing day window. */
+        /** Fetches profile analytics. */
         default void fetchProfileAnalytics(
                 int windowDays,
                 BackendTypes.Callback<BackendTypes.ProfileAnalyticsResult> callback) {
@@ -420,7 +417,7 @@ public final class BackendServices {
             }
         }
 
-        /** Loads sports leagues (SportsHubBySportQuery) for the Explore sports row. */
+        /** Fetches sports leagues. */
         default void fetchSportsLeagues(
                 BackendTypes.Callback<List<ExploreTypes.SportsLeagueItem>> callback) {
             if (callback != null) {
@@ -457,7 +454,7 @@ public final class BackendServices {
             }
         }
 
-        /** Replaces the pinned timeline set (UpdatePinnedTimelines). */
+        /** Updates pinned timelines. */
         default void updatePinnedTimelines(
                 List<BackendTypes.PinnedTimelineItem> items,
                 BackendTypes.Callback<Boolean> callback) {
@@ -653,11 +650,7 @@ public final class BackendServices {
         void downloadToFile(String url, File dest,
                             BackendTypes.Callback<BackendTypes.BinaryDownloadResult> callback);
 
-        /**
-         * Blocking unsigned GET for public CDN assets (images). Background thread only;
-         * returns null on failure. All unsigned byte fetching goes through here so the
-         * UI shell never opens its own connections.
-         */
+        /** Fetches unsigned bytes from a URL on a background thread. */
         byte[] fetchBytesSync(String url);
     }
 
@@ -839,15 +832,15 @@ public final class BackendServices {
         void fetchSecurityStatus(android.content.Context context,
                                  BackendTypes.Callback<MessagesModel.SecurityStatus> callback);
 
-        /** Attempts host Juicebox PIN / recovery-code key recovery (never logs secret input). */
+        /** Recovers keys with PIN or recovery code. */
         void recoverKeyWithPin(String pin,
                                BackendTypes.Callback<MessagesModel.KeyRecoveryResult> callback);
 
-        /** Loads 12x5-digit safety number blocks and verified flag for a 1:1 peer. */
+        /** Fetches safety number blocks and verified flag. */
         void fetchSafetyNumber(android.content.Context context, String peerUserId,
                                BackendTypes.Callback<MessagesModel.SafetyNumberResult> callback);
 
-        /** Persists and syncs a peer's verified flag via the host safety number handler. */
+        /** Updates peer verified flag. */
         void setPeerVerified(String peerUserId, boolean verified,
                              BackendTypes.Callback<Boolean> callback);
 
@@ -897,11 +890,11 @@ public final class BackendServices {
         void removeReaction(String conversationId, long sequenceNumber, String emoji,
                             BackendTypes.Callback<Boolean> callback);
 
-        /** Sends a structured reply referencing replyTarget (falls back to quoted text if unavailable). */
+        /** Sends a reply referencing a message. */
         void sendReplyText(String conversationId, String text, MessagesModel.Message replyTarget,
                            BackendTypes.Callback<Boolean> callback);
 
-        /** Forwards a message (including encrypted media attachment when present). */
+        /** Forwards a message. */
         void forwardMessage(android.content.Context context, String targetConversationId,
                             MessagesModel.Message message,
                             BackendTypes.Callback<Boolean> callback);
@@ -975,11 +968,11 @@ public final class BackendServices {
             }
         }
 
-        /** Deletes one message for the current user or for everyone via GraphQL DeleteMessageMutation. */
+        /** Deletes a message. */
         void deleteMessage(String conversationId, long sequenceNumber, boolean forAll,
                            BackendTypes.Callback<Boolean> callback);
 
-        /** Deletes/leaves a conversation for the current user via GraphQL ConversationDeleteMutation. */
+        /** Deletes a conversation. */
         void deleteConversation(String conversationId, BackendTypes.Callback<Boolean> callback);
 
         /** Leaves a group by removing the active user via GraphQL RemoveFromGroupMutation. */
@@ -988,13 +981,10 @@ public final class BackendServices {
         /** Creates a custom XChat passcode and backs up local keys via the host keypair manager. */
         void createPasscode(String pin, BackendTypes.Callback<Boolean> callback);
 
-        /** Invalidates the old XChat passcode backup on the server via GraphQL ResetPasscodeMutation. */
+        /** Resets the server XChat passcode backup. */
         void resetPasscode(BackendTypes.Callback<Boolean> callback);
 
-        /**
-         * Deletes this device's local XChat key material only (server backup untouched).
-         * Callers must gate this on a registered host backup so keys stay recoverable.
-         */
+        /** Deletes local XChat key material only. */
         void deleteLocalKeys(BackendTypes.Callback<Boolean> callback);
 
         /** Archives or unarchives a conversation via GraphQL (host keeps archived rows). */
@@ -1016,7 +1006,7 @@ public final class BackendServices {
             }
         }
 
-        /** Checks whether a DM link should display a safety warning; returns null if safe. */
+        /** Returns a warning for unsafe DM links, or null. */
         default BackendTypes.DmLinkWarning checkLinkSafety(
                 android.content.Context context, String conversationId,
                 boolean isRequest, long earliestConvTimestampMs, String url) {
@@ -1042,7 +1032,7 @@ public final class BackendServices {
             }
         }
 
-        /** Fetches the nickname for a DM peer (empty string when unset). */
+        /** Fetches the peer nickname. */
         default void getUserNickname(String peerUserId,
                                      BackendTypes.Callback<String> callback) {
             if (callback != null) {

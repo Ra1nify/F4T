@@ -26,10 +26,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * Mentions / Notifications tab (PAGE_MENTIONS): refresh-only top action bar,
- * renders both UrtNotification (g0) notification cards and mixed TweetModel (j1) cards.
- */
+/** Notifications tab with refresh and notification cards. */
 final class MentionsPage implements HarpyPage, TweetCardView.Listener {
 
     private static final class Entry {

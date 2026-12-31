@@ -28,10 +28,7 @@ import java.util.Map;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Conversation details, local DM preferences (pin, mute, accent theme, vanishing timer,
- * pinned messages), group participant summary, and moderation actions.
- */
+/** Conversation info page: preferences, participants, and moderation actions. */
 final class ConversationInfoPage implements HarpyPage {
 
     interface Host {
@@ -1941,8 +1938,7 @@ final class ConversationInfoPage implements HarpyPage {
                                                 : HarpyI18n.t("dm.conversation_archived",
                                                         "conversation archived"),
                                         false);
-                                // Conversation left the inbox; leave this page like
-                                // the delete/block flows do.
+                                // Close page after conversation leaves inbox.
                                 if (host != null) host.onConversationBlocked();
                             }
                         });

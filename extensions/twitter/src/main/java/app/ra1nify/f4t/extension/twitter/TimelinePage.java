@@ -21,12 +21,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * Home timeline surface: top actions, tweet list, scroll-to-top capsule.
- *
- * Owns item conversion (off the UI thread) and bottom paging; the shell supplies hosts
- * answers for navigation, app-bar visibility and model-change fan-out to other pages.
- */
+/** Home timeline page with tweet list, paging, and refresh. */
 final class TimelinePage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -154,7 +149,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
         prependOwnTweet(tweetId, null);
     }
 
-    /** Immediately pins an optimistic tweet at index 0, then replaces it with server data. */
+    /** Pins an optimistic tweet at index 0. */
     void prependOwnTweet(final long tweetId, final String text) {
         if (tweetId <= 0L || destroyed || typeFilter != null) return;
         activity.runOnUiThread(new Runnable() {
@@ -232,7 +227,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
 
                     @Override
                     public void onError(BackendTypes.Error err) {
-                        // Keep the optimistic entry; refresh-on-close is the fallback.
+                        // Keep optimistic entry until refresh.
                     }
                 });
     }
@@ -306,8 +301,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
                                         || page.items.isEmpty();
                                 if (emptyOrError) {
                                     if (pullRefresh != null) pullRefresh.setRefreshing(false);
-                                    // Empty page: unlatch so the next scroll can retry,
-                                    // honoring any new cursor (empty cursor = end of feed).
+                                    // Reset paging state on empty page.
                                     lastLoadOlderCount = -1;
                                     if (page.bottomCursor != null
                                             && !page.bottomCursor.isEmpty()) {
@@ -315,8 +309,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
                                     }
                                     hideLoadMoreError();
                                     if (isInitialRefresh) {
-                                        // Do not wipe existing tweets when the backend
-                                        // returns an error or an empty page.
+                                        // Keeps tweets on error or empty page.
                                     } else if (!loadedOnce) {
                                         loadedOnce = true;
                                         updatePlaceholderState(adapter == null || adapter.getCount() == 0);
@@ -531,10 +524,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
         listView.setDividerHeight(dp(16));
         listView.setPadding(dp(16), 0, dp(16), dp(16));
         listView.setClipToPadding(false);
-        // Scrollable headers: top inset and the action row move with the content,
-        // so hiding the floating app bar actually yields its space to the feed.
-        // Keep them in one ListView header: a GONE header child would otherwise
-        // still be measured by ListView and leave a blank gap in floating mode.
+        // Place top inset and action row in the list header.
         LinearLayout headerBox = new LinearLayout(activity);
         headerBox.setOrientation(LinearLayout.VERTICAL);
         headerBox.setLayoutParams(new android.widget.AbsListView.LayoutParams(-1, -2));

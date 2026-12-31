@@ -43,10 +43,7 @@ private const val SPLASH_BG_COLOR = "#ff00030f"
 private const val APP_LABEL = "Harpy"
 private val ICON_DENSITIES = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
 
-/**
- * Pure Harpy frontend shell backed by Stock X's headless per-user signed
- * OkHttp/XChat core, plus the Harpy app identity (icon, label, splash).
- */
+/** Harpy patch: installs the frontend, host specs, and app identity. */
 @Suppress("unused")
 val harpyPatch = patch(
     name = "Harpy",
@@ -81,11 +78,7 @@ val harpyPatch = patch(
     }
 }
 
-/**
- * Captures the host AppAccountManager and UserComponentProvider instances so Harpy
- * tracks the true active UserIdentifier across multi-account logins and binds GraphQL
- * requests strictly to the active user's UserComponent instead of background/suspended ones.
- */
+/** Captures host AppAccountManager and UserComponentProvider instances. */
 private fun installAccountHooks() {
     val managerClasses = mutableListOf<String>()
     classDefForEach { classDef ->
@@ -164,20 +157,13 @@ private fun installAccountHooks() {
     println("[twitter] UserComponentProvider capture wired in ${providerClass.type}")
 }
 
-/**
- * Resolves host Apollo Query, Mutation, and enum factory class names at patch time
- * so Harpy screens can call GraphqlApiImpl directly without host version pinning.
- */
+/** Resolves host Apollo query, mutation, and enum factory classes. */
 private data class ApolloOperationTypes(
     val adapterTypes: Set<String>,
     val operationInterfaces: Set<String>,
 )
 
-/**
- * Derives the Apollo adapter field types and operation interfaces from sentinel
- * operation classes instead of pinning obfuscated descriptors (the api package
- * was re-obfuscated between host builds: s0/u0 -> b1+r0/z0).
- */
+/** Derives Apollo adapter types and operation interfaces from sentinel operations. */
 private fun findApolloOperationTypes(): ApolloOperationTypes {
     val adapterTypes = mutableSetOf<String>()
     val operationInterfaces = mutableSetOf<String>()
@@ -591,8 +577,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
 private fun findUniqueQueryClass(operationName: String, adapterTypes: Set<String>): String {
     val matches = mutableListOf<String>()
     classDefForEach { classDef ->
-        // Apollo operation classes own generated adapter fields; wrapper operations
-        // delegate to the real operation and do not carry the adapter.
+        // Operation classes with generated adapter fields; wrappers delegate to them.
         val hasAdapterField = classDef.fields.any { it.type in adapterTypes }
         if (!hasAdapterField) return@classDefForEach
         val hit = classDef.methods.any { method ->
@@ -632,8 +617,7 @@ private fun descriptorToClassName(descriptor: String): String {
 }
 
 private fun installXChatHooks(): String {
-    // StockUserGraph resolves per-user com.x.dms.di.p deterministically from UserComponentProvider;
-    // only the dm_entry write hook is needed here for live incoming-message refresh.
+    // Resolves XChat graph and hooks dm_entry writes.
     val dmEntryQueriesDesc = findUniqueTypeClass("dmEntryQueries") { classDef ->
         classDef.type.startsWith("Lcom/x/dm/") &&
             classDef.methods.any { method ->
@@ -652,8 +636,7 @@ private fun installXChatHooks(): String {
     }
     val insertMethod = insertMethods.single()
     val insns = insertMethod.instructions
-    // Hook only the post-commit return(s) that return a boxed java.lang.Long,
-    // skipping COROUTINE_SUSPENDED and invalid-state null early returns.
+    // Hook boxed Long post-commit returns.
     val commitReturnIndices = insns.indices.filter { index ->
         if (insns[index].opcode != Opcode.RETURN_OBJECT) return@filter false
         val lookbackStart = maxOf(0, index - 6)
@@ -751,7 +734,7 @@ private fun installXChatHooks(): String {
         classDef.type.startsWith("Lcom/x/dms/") &&
             classDef.methods.any { it.hasStrings("NoJuiceboxTokens on latest v") }
     }
-    // Reused both for resolving safetyNumberHandlerDesc and exported as userMetadataSyncType.
+    // Shared safety-number handler anchor.
     val syncKindEnumDesc = findUniqueTypeClass("xchatSyncKindEnum") { classDef ->
         classDef.type.startsWith("Lcom/x/dms/job/") &&
             classDef.fields.any { it.name == "VerifiedUsers" } &&
@@ -838,7 +821,7 @@ private fun installXChatHooks(): String {
     )
     val videoTrimSpecDesc = mediaVideoCtor.parameterTypes[19].toString()
 
-    // Batch 1 native XChat mutation handlers (all 1-to-1 unique in 12.53.0 JADX).
+    // XChat mutation handler anchors.
     val messageRequestsRepoDesc = findUniqueTypeClass("xchatMessageRequestsRepo") { classDef ->
         classDef.type.startsWith("Lcom/x/dms/repository/") &&
             classDef.methods.any { it.hasStrings("markSeenPriorityRequests failed") }
@@ -1127,10 +1110,7 @@ private fun installXChatHooks(): String {
     return spec
 }
 
-/**
- * Resolves the Apollo CreatePost operation class and GraphQL repository class structurally
- * at patch time without injecting any bytecode into host Activities.
- */
+/** Resolves CreatePost and GraphQL repository classes structurally. */
 private fun resolveComposeClassNames(operationInterfaces: Set<String>): Pair<String, String> {
     var createPostType: String? = null
     var createPostCount = 0
@@ -1190,7 +1170,7 @@ private fun resolveComposeClassNames(operationInterfaces: Set<String>): Pair<Str
     return descriptorToClassName(createPostClassType) to descriptorToClassName(repoClassDesc)
 }
 
-/** Writes all patch-time resolved obfuscated class specs into assets/harpy_host_spec.txt. */
+/** Writes host class specs to assets/harpy_host_spec.txt. */
 private fun installHostSpecAsset(
     createPostClassName: String,
     graphqlRepoClassName: String,
@@ -1222,7 +1202,7 @@ private fun installHostSpecAsset(
     println("[twitter] Harpy host spec asset staged into $HOST_SPEC_ASSET (${bytes.size} bytes)")
 }
 
-/** Raises host minSdk to 31 (Android 12) so API 31+ platform paths (Monet) are always present. */
+/** Raises host minSdk to 31. */
 private fun installMinSdk31() {
     resourceXml(MANIFEST).use { manifest ->
         val root = manifest.root
@@ -1312,7 +1292,7 @@ private fun installLogoAsset() {
     println("[twitter] preview avatar asset staged into assets/hsi_avatar.png")
 }
 
-/** Stages the bundled Harpy fonts into the host assets for the timeline UI. */
+/** Stages bundled fonts into host assets. */
 private fun installFonts() {
     for (fileName in FONT_FILES) {
         val bytes = inputStreamFromBundledResource("harpy_fonts", fileName)?.use { it.readBytes() }
@@ -1361,11 +1341,7 @@ private fun Method.hasExactString(value: String): Boolean {
     } == true
 }
 
-/**
- * Matches the dm_entry insert statement across host builds: older builds pass
- * "INSERT INTO dm_entry (" as its own constant, newer builds embed the whole
- * statement (including the column list) in one string starting with it.
- */
+/** Matches the dm_entry insert statement across host builds. */
 private fun Method.hasDmEntryInsertString(): Boolean {
     return implementation?.instructions?.any { instruction ->
         ((instruction as? ReferenceInstruction)?.reference as? StringReference)?.string
@@ -1410,11 +1386,7 @@ private fun installIconResources() {
     println("[twitter] Harpy icon resources staged (${ICON_DENSITIES.size} densities + adaptive xml)")
 }
 
-/**
- * Migrates LAUNCHER, shortcuts metadata, web/scheme ACTION_VIEW filters, and Harpy
- * branding directly onto HarpyActivity; keeps MainActivity solely as an internal
- * explicit fallback (retaining call.x.com) and strips com.x.appicon.* aliases.
- */
+/** Migrates launcher, shortcuts, URL filters, and branding to HarpyActivity. */
 private fun installManifestIdentity(): String {
     var splashThemeName: String? = null
     resourceXml(MANIFEST).use { manifest ->
@@ -1515,8 +1487,7 @@ private fun installManifestIdentity(): String {
         }
         println("[twitter] manifest: removed ${iconAliases.size} $APPICON_ALIAS_PREFIX* alias(es)")
 
-        // Snapshot SEND/SEND_MULTIPLE share aliases before adding HarpyActivity,
-        // then re-emit them after HarpyActivity so PackageParser resolves targetActivity.
+        // Reorder share aliases after HarpyActivity.
         data class ShareFilterSnap(
             val label: String?,
             val actions: List<String>,
@@ -1605,8 +1576,7 @@ private fun installManifestIdentity(): String {
             setAttribute("android:theme", HARPY_LAUNCH_THEME_REF)
             setAttribute("android:launchMode", "singleTask")
             setAttribute("android:windowSoftInputMode", "adjustResize")
-            // The shell intercepts back itself (transient pages, double-back
-            // exit); predictive back would finish the activity on gesture.
+            // Disable predictive back; the shell handles back.
             setAttribute("android:enableOnBackInvokedCallback", "false")
             setAttribute(
                 "android:configChanges",
@@ -1707,7 +1677,7 @@ private fun installManifestIdentity(): String {
     return splashThemeName!!
 }
 
-/** Repoints non-Grok launcher shortcuts directly at HarpyActivity. */
+/** Repoints non-Grok shortcuts to HarpyActivity. */
 private fun installShortcuts() {
     var repointedCount = 0
     resourceXml(SHORTCUTS_XML).use { doc ->
@@ -1733,10 +1703,7 @@ private fun installShortcuts() {
     println("[twitter] shortcuts: repointed $repointedCount shortcut(s) to $HARPY_ACTIVITY")
 }
 
-/**
- * Updates the stock fallback splash theme with Harpy's deep crow background (#00030F)
- * and adaptive icon, and adds the dedicated Theme.Harpy.Launch theme for HarpyActivity.
- */
+/** Updates the stock splash theme and adds Theme.Harpy.Launch. */
 private fun installSplashTheme(styleName: String) {
     resourceXml(STYLES_XML).use { styles ->
         val matchingStyles = styles.elements("style").filter {

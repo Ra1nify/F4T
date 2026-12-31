@@ -37,12 +37,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * Self-drawn TweetSearchPage (Harpy vol 17):
- * SearchAppBar (back + ClearableTextField autofocus=false + filter button),
- * initial "advanced query" CTA, SEARCH_TOP/SEARCH_LATEST/SEARCH_MEDIA consumption,
- * and TweetCardView results list.
- */
+/** Tweet search page with query bar, tabs, filters, and results. */
 final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -384,7 +379,7 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
 
         editText = new EditText(activity);
         editText.setBackground(null);
-        // Spec: no hint, autofocus=false on TweetSearchPage.
+        // No hint; autofocus disabled.
         editText.setSingleLine(true);
         editText.setInputType(InputType.TYPE_CLASS_TEXT);
         editText.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
@@ -1027,8 +1022,7 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
         }
     }
 
-    // No standalone SearchLists GraphQL operation is anchored in 12.53.
-    // Merge subscribed + suggested lists and filter locally by query.
+    // Merge subscribed and suggested lists, then filter locally.
     private void loadListsTab(final String query) {
         cancelTypeahead();
         hideKeyboard();

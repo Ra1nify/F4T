@@ -24,11 +24,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * List timeline page (Harpy ListTimelinePage):
- * Header with list name, top action row [Refresh] <spacer> [Members] [Filter],
- * LIST_POSTS stream rendering via TweetCardView, and shimmer -> honest empty fallback.
- */
+/** List timeline page with refresh, members, filter, and tweets. */
 final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -571,7 +567,7 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
 
                     @Override
                     public void onError(BackendTypes.Error err) {
-                        // Keep the constructor-provided title and default menu flags.
+                        // Restores title and menu defaults.
                     }
                 });
     }
@@ -806,7 +802,7 @@ final class ListTimelinePage implements HarpyPage, TweetCardView.Listener {
         return fallback;
     }
 
-    /** Spec: [Refresh] <spacer> [Members] [Filter], no Compose button. */
+    /** Builds the list action row. */
     private LinearLayout buildActionRow() {
         LinearLayout row = topActions.createRow();
         row.setPadding(0, dp(8), 0, dp(8));

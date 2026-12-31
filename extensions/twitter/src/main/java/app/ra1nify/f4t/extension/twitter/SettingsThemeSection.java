@@ -12,9 +12,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
-/**
- * Renders the Theme picker section and theme options sheet extracted from SettingsPage.
- */
+/** Theme picker section and theme options sheet. */
 final class SettingsThemeSection {
 
     interface Host {

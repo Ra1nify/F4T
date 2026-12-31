@@ -39,11 +39,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Harpy-styled GIF picker surface supporting trending GIFs, debounced search,
- * quick category chips, adaptive 2/3-column preview grid, and local cache download
- * on selection.
- */
+/** GIF picker with trending, search, categories, and preview grid. */
 final class GifPickerPage implements HarpyPage {
 
     interface Host {

@@ -23,11 +23,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Native Harpy dialogs for static / non-OCF account & security features:
- * account info (+ remove phone), change password, 2FA status (+ backup code),
- * registered passkeys list, and connected SSO accounts list.
- */
+/** Account security dialogs: account info, password, 2FA, passkeys, and connected accounts. */
 final class AccountSecurityDialogs {
 
     private static final String URL_ACCOUNT_INFO = "https://x.com/settings/account/information";

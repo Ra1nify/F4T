@@ -18,10 +18,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/**
- * Notifications settings page combining system permission status, Harpy-native
- * in-app alert preferences, and native editors for X notification channels and filters.
- */
+/** Notification settings page with permission status, in-app alerts, and channel editors. */
 final class NotificationsSettingsPage implements HarpyPage {
 
     interface Host {
@@ -402,7 +399,7 @@ final class NotificationsSettingsPage implements HarpyPage {
                         REQ_POST_NOTIFICATIONS);
                 return;
             } catch (Throwable ignored) {
-                // Fall back to system settings if the runtime prompt fails.
+                // Opens system notification settings.
             }
         }
         openSystemNotificationSettings();

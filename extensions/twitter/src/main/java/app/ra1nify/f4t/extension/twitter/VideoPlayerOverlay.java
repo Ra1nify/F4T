@@ -34,14 +34,7 @@ import java.io.FileInputStream;
 import java.security.MessageDigest;
 import java.util.Locale;
 
-/**
- * DynamicVideoPlayerOverlay (Harpy vol 06 section 3):
- * Full-screen video/GIF overlay with scrubbable progress bar, bottom gradient
- * controls (play/pause, mute, time, quality bottom sheet, fullscreen rotate),
- * 2s auto-hide, 500ms delayed buffering spinner, completion replay icon, and
- * double-tap left/right 1/3 +/-5s seek with transient center burst.
- * Horizontal flings page to the previous/next media item via PageListener.
- */
+/** Full-screen video and GIF player overlay with playback controls. */
 final class VideoPlayerOverlay {
 
     interface PageListener {
@@ -324,7 +317,7 @@ final class VideoPlayerOverlay {
                         return true;
                     }
                 }
-                // Evict corrupt cached local file if playback failed on it.
+                // Evict corrupt cached file on playback failure.
                 if (currentUrl != null && currentUrl.startsWith("http")) {
                     File cacheDir = new File(activity.getCacheDir(), "harpy_media_play");
                     File cached = new File(cacheDir, cacheKeyForUrl(currentUrl) + ".mp4");
@@ -348,7 +341,7 @@ final class VideoPlayerOverlay {
             public void onCompletion(MediaPlayer mp) {
                 if (destroyed || generation != bindGeneration) return;
                 if (isGif) {
-                    // OEM-safe loop fallback when setLooping(true) is ignored before start().
+                    // Restart loop manually on completion.
                     try {
                         videoView.seekTo(0);
                         videoView.start();
@@ -387,8 +380,7 @@ final class VideoPlayerOverlay {
                         return;
                     }
                     try {
-                        // Local files play via the FD TextureView path: VideoView
-                        // routes absolute paths through ContentResolver and fails.
+                        // Play local files through FD-backed TextureView.
                         playWithFdFallback(local, bindGeneration);
                     } catch (Throwable t) {
                         Log.w("F4THarpy", "local video setVideoPath failed: " + path, t);
@@ -412,8 +404,7 @@ final class VideoPlayerOverlay {
     private boolean shouldPrefetchSignedLocal(String url) {
         if (url == null || !url.startsWith("http")) return false;
         String lower = url.toLowerCase(Locale.ROOT);
-        // Only authenticated endpoints need local prefetch; public /tweet_video/ GIF mp4s
-        // stream directly via VideoView and fall back to local decode on error.
+        // Prefetch authenticated media; stream public media directly.
         return lower.contains("/dm_gif/") || lower.contains("/dm_video/")
                 || lower.contains("ton.twitter.com") || lower.contains("ton.x.com");
     }
@@ -520,7 +511,7 @@ final class VideoPlayerOverlay {
         container.setVisibility(View.VISIBLE);
     }
 
-    /** Supplies optional quality tier -> URL mappings (hides quality button when <= 1). */
+    /** Sets quality tier URL mappings. */
     void setQualityUrls(java.util.Map<String, String> variants) {
         qualityUrls.clear();
         if (variants != null) qualityUrls.putAll(variants);
@@ -547,7 +538,7 @@ final class VideoPlayerOverlay {
             if (playing) videoView.pause();
         } catch (Throwable ignored) {
         }
-        // Preserve resume intent if video was playing or still preparing/buffering.
+        // Saves playback state before rebind.
         pendingAutoStart = pendingAutoStart || playing || activePlayer == null;
         handler.removeCallbacks(hideChromeTask);
         handler.removeCallbacks(showBufferTask);
@@ -637,11 +628,10 @@ final class VideoPlayerOverlay {
                                     final File localFile, final int generation) {
         releaseFdMediaPlayerOnly();
         if (destroyed || generation != bindGeneration || fallbackTextureView != tv) return;
-        // Single Surface producer per attempt; release before creating a fallback Surface.
+        // Release previous Surface before creating a new one.
         final Surface decodeSurface = new Surface(surfaceTexture);
         fallbackSurface = decodeSurface;
-        // Host Media3 class/method names are R8-obfuscated on 12.53+, so drive the
-        // in-process MediaExtractor/MediaCodec decoder directly for local/auth files.
+        // Use in-process MediaExtractor/MediaCodec for local and authenticated files.
         LocalVideoDecoder.Handle dh = LocalVideoDecoder.start(localFile, decodeSurface,
                 isGif, !pausedByLifecycle && !userPaused,
                 new LocalVideoDecoder.Listener() {
@@ -780,8 +770,7 @@ final class VideoPlayerOverlay {
                     return true;
                 }
             });
-            // Framework-managed local open (see InlineMediaPlayer): direct
-            // path opens are denied for app-private files by mediaserver.
+            // Open local files through framework-managed path.
             mp.setDataSource(activity, android.net.Uri.fromFile(localFile));
             mp.prepareAsync();
         } catch (Throwable t) {
@@ -884,7 +873,7 @@ final class VideoPlayerOverlay {
         activePlayer = null;
     }
 
-    /** Exits landscape fullscreen if currently active; returns true if handled. */
+    /** Exits landscape fullscreen. */
     boolean exitFullscreenIfActive() {
         if (!landscape) return false;
         toggleFullscreenRotation();
@@ -1423,7 +1412,7 @@ final class VideoPlayerOverlay {
         scheduleAutoHide();
     }
 
-    /** Quality selector bottom sheet (best / normal / small) per spec errata. */
+    /** Quality selector bottom sheet. */
     private void showQualitySheet() {
         if (activity.getWindow() == null) return;
         View decorView = activity.getWindow().getDecorView();

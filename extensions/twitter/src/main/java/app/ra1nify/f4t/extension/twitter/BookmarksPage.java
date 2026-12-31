@@ -33,14 +33,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * Harpy-styled Bookmarks & Likes page (mirrors stock X's History dual-tab structure).
- *
- * Bookmarks tab consumes BOOKMARKS / BOOKMARK_COLLECTION / BOOKMARK_SEARCH streams;
- * Likes tab consumes USER_PROFILE_FAVS. Includes a collapsible local search bar for
- * instant filtering across captured items, full TweetCardView interactions, shimmer
- * loading, and an honest empty state with Open in X fallback.
- */
+/** Bookmarks and Likes page with search, folders, and tweet actions. */
 final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -1625,7 +1618,7 @@ final class BookmarksPage implements HarpyPage, TweetCardView.Listener {
         builder.tag("f4t_bookmark_clear_all").show();
     }
 
-    // All-pages scope: single BookmarkAllDelete call instead of paging+looping.
+    // Delete all bookmarks in one call.
     private void clearAllBookmarksServerSide() {
         HarpyBackend.get().tweets().clearAllBookmarks(new BackendTypes.Callback<Boolean>() {
             @Override

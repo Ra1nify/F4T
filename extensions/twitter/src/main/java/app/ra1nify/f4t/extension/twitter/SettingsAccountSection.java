@@ -23,9 +23,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Renders the Account & Security section extracted from SettingsPage.
- */
+/** Account and security settings section. */
 final class SettingsAccountSection {
 
     interface RadioListener {
@@ -149,7 +147,7 @@ final class SettingsAccountSection {
                     }
                 }), host.topMarginParams(12));
 
-        // X-hosted sensitive operations; keep the safety note right above them.
+        // X-hosted sensitive operations.
         TextView note = new TextView(activity);
         note.setText(HarpyI18n.t("settings.account_note",
                 "managed directly by X for account safety."));

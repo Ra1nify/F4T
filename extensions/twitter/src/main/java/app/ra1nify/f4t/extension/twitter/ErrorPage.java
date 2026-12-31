@@ -12,11 +12,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-/**
- * Harpy ErrorPage equivalent (lib/components/error/error_page.dart).
- * Shown when a route cannot be parsed or a transient page throws during creation/display,
- * offering a clean path back to the home timeline (and optional Open in X fallback).
- */
+/** Error page with retry and Open in X action. */
 final class ErrorPage implements HarpyPage {
 
     interface Host {

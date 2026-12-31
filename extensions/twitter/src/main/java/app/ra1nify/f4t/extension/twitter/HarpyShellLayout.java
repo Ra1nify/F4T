@@ -13,15 +13,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
-/**
- * Harpy shell geometry and tablet navigation sidebar.
- *
- * Mobile mode keeps the existing top/bottom capsule tab bar and centered content.
- * Tablet mode shows a persistent left sidebar (icon rail at 600-839dp, icon+label
- * sidebar at >=840dp), removes the capsule bar, and aligns content/FABs inside the
- * centered content column. Overlay scrims remain full-window; callers constrain only
- * their content panels.
- */
+/** Shell layout and tablet navigation sidebar. */
 final class HarpyShellLayout {
 
     interface Host {
@@ -153,7 +145,7 @@ final class HarpyShellLayout {
 
         if (sideNav != null) {
             sideNav.setVisibility(tablet && sidebarVisible ? View.VISIBLE : View.GONE);
-            // Keep sidebar background edge-to-edge while padding interactive items past cutouts.
+            // Sidebar padding and background bounds.
             FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
                     sidebarPx + leftSafe, -1, Gravity.START);
             sideNav.setLayoutParams(slp);
@@ -228,7 +220,7 @@ final class HarpyShellLayout {
         sideList.setPadding(hPad, HarpyLayout.dp(activity, 4), hPad,
                 navBarHeightPx + HarpyLayout.dp(activity, 12));
 
-        // Pin Drawer/Menu at the top of the sidebar; Compose uses global FAB, Settings lives in Drawer.
+        // Sidebar top items and ordering.
         sideTop.addView(buildSideItem(HarpyIcons.Icon.LIST_BULLET, null,
                 HarpyI18n.t("tab.menu", "menu"), expanded, menuSelected, false,
                 new View.OnClickListener() {

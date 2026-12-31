@@ -6,10 +6,7 @@ import java.util.Deque;
 import java.util.Iterator;
 import java.util.List;
 
-/**
- * Single-root transient navigation stack and unified back dispatcher for HarpyActivity.
- * Enforces bounded stack depth and consecutive routeKey deduplication.
- */
+/** Transient page stack and back dispatcher. */
 final class HarpyRouter {
 
     static final int MAX_TRANSIENT_DEPTH = 16;
@@ -54,10 +51,7 @@ final class HarpyRouter {
         return transientStack.descendingIterator();
     }
 
-    /**
-     * Pushes a transient page onto the stack. Returns false (and destroys the candidate)
-     * when its non-empty routeKey matches the current top page.
-     */
+    /** Pushes a page; returns false and destroys it on duplicate route key. */
     boolean push(HarpyPage page, List<HarpyPage> createdPages) {
         if (page == null) return false;
         String nextKey = normalizeKey(page.routeKey());
@@ -102,7 +96,7 @@ final class HarpyRouter {
         }
     }
 
-    /** Clears the stack without destroying pages (used when adopting into two-pane detail). */
+    /** Clears the stack without destroying pages. */
     void clearWithoutDestroy(List<HarpyPage> createdPages) {
         while (!transientStack.isEmpty()) {
             HarpyPage page = transientStack.pop();

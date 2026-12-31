@@ -20,12 +20,7 @@ import java.util.concurrent.Executors;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Focus tweet page: the detail-mode card plus the host CONVERSATION reply stream
- * when it has been captured; otherwise an honest empty state with a host jump.
- * Replies are rendered through a recycling ListView; the focal card and parent
- * chain live in the list header.
- */
+/** Tweet detail page with focal tweet and reply thread. */
 final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -517,8 +512,7 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
                             public void run() {
                                 loadingMoreReplies = false;
                                 if (destroyed) return;
-                                // Keep the cursor so the footer retry can refetch
-                                // the same page; it clears only on an empty page.
+                                // Retains cursor for footer retry.
                                 repliesLoadMoreFailed = true;
                                 if (repliesLoadMoreErrorView != null) {
                                     repliesLoadMoreErrorView.setVisibility(View.VISIBLE);
@@ -692,7 +686,7 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
     @Override
     public void onShow() {
         if (destroyed || repliesLoading || !HarpyBackend.isReady()) return;
-        // Focal tweet was never fetched (backend was not ready at create time).
+        // Fetch focal tweet if not loaded at creation.
         if (model != null && isSeedOnlyModel(model)) {
             loadRepliesViaGraphql();
         }

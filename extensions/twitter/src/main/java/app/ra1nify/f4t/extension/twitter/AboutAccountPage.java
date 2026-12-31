@@ -18,11 +18,7 @@ import java.util.Locale;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * "About this account" page backed by the dedicated AboutProfile endpoint.
- * Shows account location/country accuracy, username change history, verification
- * details and help links for a single profile.
- */
+/** Account details page: location, username history, verification, and help links. */
 final class AboutAccountPage implements HarpyPage {
 
     interface Host {

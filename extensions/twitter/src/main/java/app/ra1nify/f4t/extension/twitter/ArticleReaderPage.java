@@ -24,10 +24,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Full-screen reader for long-form X Articles with DraftJS block rendering,
- * adjustable reading font size, Harpy/Sepia/Dark reading themes, and web fallback.
- */
+/** Article reader with font size and theme controls. */
 final class ArticleReaderPage implements HarpyPage {
 
     interface Host {
@@ -124,7 +121,7 @@ final class ArticleReaderPage implements HarpyPage {
         this.readerTheme = normalizeReaderTheme(readIntPref(PREF_THEME, THEME_HARPY));
     }
 
-    /** Seeds header/cover/preview so content displays immediately while full blocks load. */
+    /** Seeds header, cover, and preview. */
     void setSeed(String title, String previewText, String coverUrl) {
         this.seedTitle = safe(title);
         this.seedPreviewText = safe(previewText);

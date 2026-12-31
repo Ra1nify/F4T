@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Host navigation intents shared by every Harpy page. */
+/** Host navigation intents shared by Harpy pages. */
 final class NavIntents {
 
     private static final String TAG = "F4THarpy";
@@ -54,8 +54,7 @@ final class NavIntents {
         Uri uri = parseSafeUri(url);
         if (uri == null) return;
         if (isTwitterHost(uri)) {
-            // HarpyActivity owns ACTION_VIEW for X/Twitter hosts, so stock fallback must
-            // target MainActivity explicitly to avoid looping back into Harpy.
+            // Explicit MainActivity target for stock fallbacks.
             String selfPkg = context.getPackageName();
             try {
                 Intent intent = new Intent(Intent.ACTION_VIEW, uri);
@@ -101,10 +100,7 @@ final class NavIntents {
         openExternally(context, url);
     }
 
-    /**
-     * Opens a URL in an external app/browser excluding the host package so X/Twitter
-     * links do not loop back into HarpyActivity via autoVerify.
-     */
+    /** Opens a URL externally, excluding the host package. */
     static void openExternally(Context context, String url) {
         if (context == null) return;
         Uri uri = parseSafeUri(url);

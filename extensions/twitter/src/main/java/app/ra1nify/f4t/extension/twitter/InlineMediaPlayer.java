@@ -40,11 +40,7 @@ import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Singleton inline autoplay coordinator for timeline video and GIF tiles.
- * Uses TextureView + MediaPlayer so list scrolling stays smooth without SurfaceView tearing,
- * and enforces at most one active inline player across the entire app at any time.
- */
+/** Inline video/GIF autoplay coordinator. */
 final class InlineMediaPlayer {
 
     private static final String TAG = "F4THarpy";
@@ -216,7 +212,7 @@ final class InlineMediaPlayer {
     private InlineMediaPlayer() {
     }
 
-    /** Returns true when inline autoplay is allowed for the given media kind and network state. */
+    /** Returns whether autoplay is allowed. */
     static boolean shouldAutoplay(Context context, boolean isGif) {
         if (context == null) return false;
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -231,18 +227,14 @@ final class InlineMediaPlayer {
         return false;
     }
 
-    /** Returns true when inline timeline videos should start muted (defaults to false). */
+    /** Returns start-muted preference. */
     static boolean startVideoMuted(Context context) {
         if (context == null) return false;
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         return prefs.getBoolean("startVideoMuted", false);
     }
 
-    /**
-     * Attaches inline playback to a timeline media tile if autoplay preferences allow it.
-     * Downloads remote URLs into {@code cacheDir/harpy_media_play/<sha256>.mp4} and routes
-     * actual GIF/WebP payloads directly to {@link MediaResolver#loadAnimatedGif}.
-     */
+    /** Attaches inline playback to a media tile when autoplay is allowed. */
     static void attachIfEligible(final FrameLayout tile, final ImageView thumbView,
                                  final String url, final boolean isGif) {
         if (tile == null) return;
@@ -344,8 +336,7 @@ final class InlineMediaPlayer {
                             return;
                         }
                         if (isStreamableRemoteVideo(url)) {
-                            // Stream public mp4s (including /tweet_video/ GIFs) progressively
-                            // over HTTP; fall back to local download + in-process decode on error.
+                            // Stream public media; decode locally on error.
                             playInTile(t, th, null, cacheDir, url, isGif, muted, gen, true);
                             return;
                         }
@@ -438,7 +429,7 @@ final class InlineMediaPlayer {
         }
     }
 
-    /** Unregisters a detached tile and stops playback if it owns the active/pending session. */
+    /** Unregisters a detached tile and stops playback if active. */
     static void unregisterAttachedTile(FrameLayout tile) {
         if (tile == null) return;
         synchronized (ATTACHED_TILES) {
@@ -517,7 +508,7 @@ final class InlineMediaPlayer {
         }
     }
 
-    /** Stops and releases inline playback if the given tile owns the active or pending session. */
+    /** Stops playback if the tile owns the session. */
     static void detachFromTile(FrameLayout tile) {
         if (tile == null) return;
         removeCandidatesForTile(tile);
@@ -701,7 +692,7 @@ final class InlineMediaPlayer {
             @Override
             public boolean onSurfaceTextureDestroyed(SurfaceTexture surface) {
                 if (activeTextureView == tv && !releasing) {
-                    // Defer removeView so we do not mutate the parent during surface teardown.
+                    // Defer removeView until after surface teardown.
                     releaseActivePlayerOnly(true);
                 }
                 return true;
@@ -753,8 +744,7 @@ final class InlineMediaPlayer {
         final Surface surface = new Surface(surfaceTexture);
         activeSurface = surface;
         if (localFile != null) {
-            // In-process decode path: mediaserver rejects app-private files
-            // on some OEM builds, which breaks every MediaPlayer source type.
+            // In-process decode path for local files.
             LocalVideoDecoder.Handle dh = LocalVideoDecoder.start(localFile, surface,
                     isGif, true, new LocalVideoDecoder.Listener() {
                         @Override
@@ -864,7 +854,7 @@ final class InlineMediaPlayer {
                 public void onCompletion(MediaPlayer player) {
                     if (gen != generation || activePlayer != mp) return;
                     if (isGif) {
-                        // OEM-safe loop fallback when setLooping(true) is ignored.
+                        // Restart playback manually on completion.
                         try {
                             player.seekTo(0);
                             player.start();
@@ -919,8 +909,7 @@ final class InlineMediaPlayer {
                 }
             });
 
-            // Framework-managed local open: mediaserver cannot open app-private
-            // paths directly, and raw FDs must not be closed under the player.
+            // Open local files through framework-managed path.
             if (localFile != null) {
                 mp.setDataSource(tv.getContext(), android.net.Uri.fromFile(localFile));
             } else {

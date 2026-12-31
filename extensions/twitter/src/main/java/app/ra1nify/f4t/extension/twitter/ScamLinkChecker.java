@@ -5,11 +5,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Pure-Java DM link safety checker mirroring X 12.53.0 (com.x.dms.yk + com.x.dms.gv).
- * Zero host imports: performs invisible-char stripping, authority/syntax validation,
- * dangerous-domain matching, and new-conversation untrusted-host checks.
- */
+/** DM link safety checker for syntax, dangerous domains, and untrusted hosts. */
 final class ScamLinkChecker {
 
     private static final int MAX_URL_LENGTH = 16384;
@@ -19,7 +15,7 @@ final class ScamLinkChecker {
     private ScamLinkChecker() {
     }
 
-    /** Returns a warning when the URL should be gated, or null when safe to open directly. */
+    /** Returns a warning for unsafe URLs, or null. */
     static BackendTypes.DmLinkWarning check(String url, Set<String> dangerousDomains,
                                             boolean isRequest, long earliestConvTimestampMs) {
         return check(url, dangerousDomains, isRequest, earliestConvTimestampMs,
@@ -125,10 +121,7 @@ final class ScamLinkChecker {
                 || lowerHost.endsWith(".twitter.com");
     }
 
-    /**
-     * Validates strict ASCII domain syntax: non-empty, labels 1..63 chars,
-     * no leading/trailing hyphen, ASCII alnum/hyphen only, non-numeric final label.
-     */
+    /** Validates ASCII domain syntax. */
     static boolean isValidDomainSyntax(String host) {
         if (host == null || host.isEmpty() || host.length() > 253) return false;
         if (host.charAt(0) == '.' || host.charAt(host.length() - 1) == '.') return false;
@@ -197,7 +190,7 @@ final class ScamLinkChecker {
             }
             return -1;
         }
-        // Reject explicit non-web schemes without "//" (e.g., mailto:, tel:, javascript:).
+        // Reject non-web schemes.
         int colon = cleaned.indexOf(':');
         int slash = cleaned.indexOf('/');
         int dot = cleaned.indexOf('.');

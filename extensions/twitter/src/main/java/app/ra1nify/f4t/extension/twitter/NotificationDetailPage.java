@@ -18,11 +18,7 @@ import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.ExploreTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Notification detail timeline (NotificationDetailTimelineQuery): the tweets
- * behind one aggregate notification, opened from the notifications tab when
- * the notification has no single target tweet.
- */
+/** Timeline of posts behind an aggregate notification. */
 final class NotificationDetailPage implements HarpyPage, TweetCardView.Listener {
 
     private final Activity activity;

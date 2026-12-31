@@ -22,10 +22,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Full-screen drawer page (Harpy tab 0): grouped account, create/library, social/safety,
- * settings and about destinations driven by typed routes. Cards stagger in on show.
- */
+/** Drawer page with grouped navigation destinations. */
 final class DrawerPage implements HarpyPage {
 
     enum Destination {

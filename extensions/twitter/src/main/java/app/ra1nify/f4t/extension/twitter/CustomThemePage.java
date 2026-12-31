@@ -22,11 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Custom theme editor: name, 1-5 background colors and primary/secondary/card
- * colors with a live gradient preview. Backgrounds are plain TOP_BOTTOM
- * gradients only; there is no background image, blur or crop option.
- */
+/** Custom theme editor with gradient background and color controls. */
 final class CustomThemePage implements HarpyPage {
 
     interface Host {
@@ -797,7 +793,7 @@ final class CustomThemePage implements HarpyPage {
         for (int i = 0; i < bgColors.size(); i++) {
             bgArray[i] = bgColors.get(i).intValue();
         }
-        // Index 100 is a placeholder slot; the host reassigns the real index.
+        // Placeholder theme index.
         HarpyTheme saved = HarpyTheme.custom(100, name, bgArray,
                 primary, secondary, cardColor, statusBarColor, navBarColor);
         if (host != null) host.onCustomThemeSaved(saved);
@@ -825,7 +821,7 @@ final class CustomThemePage implements HarpyPage {
     @Override
     public void onThemeChanged(HarpyTheme newTheme) {
         if (newTheme == null) return;
-        // Chrome follows the new base theme; draft colors/name are kept.
+        // Apply base theme to editor.
         if (nameEdit != null && nameEdit.getText() != null) {
             draftName = nameEdit.getText().toString();
         }

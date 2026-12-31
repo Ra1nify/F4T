@@ -12,10 +12,7 @@ import android.widget.TextView;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Native Harpy editors for X account-level privacy and accessibility settings
- * backed by /1.1/account/settings.json and For You recommendation preferences.
- */
+/** Dialogs for account privacy and accessibility settings. */
 final class PrivacySettingsDialogs {
 
     interface Host {

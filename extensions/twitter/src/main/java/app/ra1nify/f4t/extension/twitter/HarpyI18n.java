@@ -12,10 +12,7 @@ import java.util.Iterator;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Lightweight runtime localization engine backed by bundled JSON dictionaries in
- * assets/harpy_i18n/ (avoids R.string resource ID collisions with the host APK).
- */
+/** Runtime localization backed by JSON dictionaries in assets/harpy_i18n/. */
 final class HarpyI18n {
 
     private static final String TAG = "F4THarpy";

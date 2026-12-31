@@ -27,11 +27,7 @@ import java.util.Set;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Drafts hub with three tabs: local-only drafts, server drafts and scheduled posts.
- * Local drafts open the composer via DraftStore id; server drafts open the composer
- * with their text/id and can be deleted; scheduled posts show time/state and delete.
- */
+/** Drafts hub with local drafts, server drafts, and scheduled posts. */
 final class DraftsPage implements HarpyPage {
 
     interface Host {

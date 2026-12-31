@@ -22,17 +22,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Reads the host XChat (dmv2) local database to feed Harpy's DM inbox and conversation
- * views with full metadata, decrypted message text, CBOR-decoded attachments (media,
- * link cards, shared posts, replies), local decrypted media paths, and reactions.
- */
+/** Reads the host XChat database for conversations, messages, and attachments. */
 final class DmStore {
 
     private static final String TAG = "F4THarpy";
     private static final String PREFS = "f4t_harpy";
     private static final String READ_SEQ_PREFIX = "dmReadSeq_";
-    // Newest rows scanned to find the latest renderable preview; only that message is kept.
+    // Load newest renderable preview message.
     private static final int PREVIEW_SCAN_LIMIT = 20;
 
     private static final Map<String, java.util.Set<String>> COLUMN_CACHE = new HashMap<>();
@@ -242,14 +238,11 @@ final class DmStore {
     }
 
     private static DbHandle openDb(String path) {
-        // 1. Prefer the host's live Requery SQLiteDatabase (shares uncommitted/uncheckpointed WAL).
+        // 1. Use host live Requery database.
         DbHandle live = borrowLiveRequeryDb(path);
         if (live != null) return live;
 
-        // 2. Fallback: open via Requery's own libsqlite3x engine (read-only).
-        // Deliberately no framework SQLite fallback: a second engine racing the
-        // host WAL risks stale reads and lock contention; failing closed (null
-        // handle -> empty inbox with log) is safer than a divergent copy.
+        // 2. Open Requery read-only database.
         return openRequeryDb(path);
     }
 
@@ -421,8 +414,7 @@ final class DmStore {
             }
             closeQuietly(cursor);
             cursor = null;
-            // Resolve only the users these conversations need (peers + members),
-            // never a full dm_user scan.
+            // Resolve required conversation users.
             java.util.Set<String> neededUserIds = new java.util.HashSet<>();
             for (ConversationMeta meta : metas) {
                 meta.memberIds = loadGroupMembers(db, meta.conversationId);
@@ -515,7 +507,7 @@ final class DmStore {
         return tableColumns(db, table).contains(column.toLowerCase(Locale.ROOT));
     }
 
-    // Cached per table for process lifetime; only successful PRAGMA reads are cached.
+    // Cache PRAGMA results per table.
     private static java.util.Set<String> tableColumns(DbHandle db, String table) {
         synchronized (COLUMN_CACHE) {
             java.util.Set<String> cached = COLUMN_CACHE.get(table);
@@ -773,8 +765,7 @@ final class DmStore {
                     prefs.getLong(READ_SEQ_PREFIX + conv.conversationId, 0L));
             long lastMessageTs = 0L;
             String lastPreview = "";
-            // Buffer the newest 200 rows, then close the cursor before any
-            // CBOR decoding so no query cursor is held during processing.
+            // Buffer newest 200 rows before CBOR decoding.
             java.util.List<Object[]> rows = new java.util.ArrayList<>();
             while (cursor.moveToNext()) {
                 rows.add(new Object[]{
@@ -850,7 +841,7 @@ final class DmStore {
                         && !"message".equalsIgnoreCase(entryType)) {
                     continue;
                 }
-                // Inbox keeps only the newest renderable preview; full history loads lazily.
+                // Load newest preview; load history lazily.
                 if (previewOnly && ri != previewRowIndex) {
                     continue;
                 }
@@ -895,7 +886,7 @@ final class DmStore {
                     message.reactions.addAll(msgReactions);
                 }
 
-                // Populate legacy mediaUrl convenience field from first media attachment.
+                // Populate mediaUrl from first media attachment.
                 for (MessagesModel.Attachment att : message.attachments) {
                     if (att.kind == MessagesModel.Attachment.KIND_MEDIA) {
                         if (!att.localPath.isEmpty()) {
@@ -1032,7 +1023,7 @@ final class DmStore {
                     } finally {
                         closeQuietly(cursor);
                     }
-                    // Cursor is closed before any decoding below.
+                    // Cursor closed before decoding.
                     java.util.List<String> entryIds = new ArrayList<>();
                     java.util.List<Long> seqs = new ArrayList<>();
                     java.util.Set<String> senderIds = new java.util.HashSet<>();
@@ -1275,7 +1266,7 @@ final class DmStore {
                 && MediaResolver.classifyUrl(att.localPath) == MediaResolver.Kind.GIF;
     }
 
-    /** Extracts a tweet status ID from message text when no structured Post attachment exists. */
+    /** Extracts tweet status id from message text. */
     private static void attachSharedPostFromTextIfNeeded(MessagesModel.Message message) {
         if (message == null || message.text == null || message.text.isEmpty()) return;
         for (MessagesModel.Attachment existing : message.attachments) {
@@ -1315,7 +1306,7 @@ final class DmStore {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> unwrapCborMap(Object obj) {
         if (obj instanceof Map) return (Map<String, Object>) obj;
-        // kotlinx.serialization polymorphic CBOR encodes as [typeName, map]
+        // Polymorphic CBOR encoding: [typeName, map].
         if (obj instanceof List) {
             List<Object> list = (List<Object>) obj;
             for (int i = list.size() - 1; i >= 0; i--) {
@@ -1700,7 +1691,7 @@ final class DmStore {
             }
         } catch (Throwable ignored) {
         }
-        // Fallback byte scan when CBOR envelope uses custom tags.
+        // Byte-scan fallback for custom CBOR tags.
         int pos = indexOf(blob, "isAudioOnly".getBytes(StandardCharsets.UTF_8), 0);
         int keyLen = 11;
         if (pos < 0) {
@@ -1749,11 +1740,7 @@ final class DmStore {
         return total;
     }
 
-    /**
-     * Reads a non-secret local XChat security snapshot from dmv2.db:
-     * keypair versions, conversations blocked on missing private key versions,
-     * verified peer count, and whether key material rows exist.
-     */
+    /** Reads a local XChat security snapshot from dmv2.db. */
     static MessagesModel.SecurityStatus readLocalSecurityStatus(Context context) {
         MessagesModel.SecurityStatus status = new MessagesModel.SecurityStatus();
         if (context == null) return status;
@@ -1902,15 +1889,7 @@ final class DmStore {
         return status;
     }
 
-    /**
-     * Deletes this device's local XChat key material and keypair version rows through
-     * the host's live database connection, simulating a device whose local keys were
-     * cleared. Already-decrypted entries and the server backup are untouched, so the
-     * state is recoverable via the PIN unlock flow while a backup is registered.
-     * Returns the number of deleted rows, 0 when nothing was present, or -1 when the
-     * host live connection is unavailable (fail-closed: never writes via a second
-     * read-only engine). Never logs key bytes or tags.
-     */
+    /** Deletes local XChat key rows; returns count, 0 if none, or -1 on failure. */
     static int deleteLocalKeyMaterial(Context context) {
         if (context == null) return -1;
         String userId = resolveUserId(context);
@@ -1953,11 +1932,7 @@ final class DmStore {
         }
     }
 
-    /**
-     * Archived conversations for the archived folder view. Shares the inbox read
-     * path with the archived filter. Runs DB reads synchronously; call off the
-     * main thread. Returns empty on load failure after reporting via submitLoadError.
-     */
+    /** Returns archived conversations. */
     static List<MessagesModel.Conversation> loadArchivedConversations(Context context) {
         if (context == null) {
             MessagesModel.submitLoadError("no_user");
@@ -1968,7 +1943,7 @@ final class DmStore {
         return result != null ? result : Collections.emptyList();
     }
 
-    /** Reads cached public keys and verified flag to compute X's exact 12x5 safety number. */
+    /** Computes 12x5 safety number from cached public keys. */
     static MessagesModel.SafetyNumberResult readCachedSafetyNumber(Context context,
                                                                    String peerUserId) {
         MessagesModel.SafetyNumberResult result = new MessagesModel.SafetyNumberResult();
@@ -2045,10 +2020,7 @@ final class DmStore {
         return result;
     }
 
-    /**
-     * Searches decrypted message text inside one conversation on a background thread.
-     * Supports an optional leading {@code from:@?handle} filter resolved against dm_user.
-     */
+    /** Searches message text in one conversation, with optional from: filter. */
     static void searchMessagesInConversation(
             final Context context, final String conversationId,
             final String query, final int limit,
@@ -2115,7 +2087,7 @@ final class DmStore {
                             }
                         }
                         if (filterSenderId == null) {
-                            // Unmatched from: filter returns no messages rather than broadening.
+                            // Unmatched from: filter returns no messages.
                             postSearchSuccess(main, callback, result);
                             return;
                         }
@@ -2224,10 +2196,7 @@ final class DmStore {
         return sb.toString();
     }
 
-    /**
-     * Returns lowercased dangerous link domains cached for 5 minutes per active uid,
-     * unioned with any domains merged from GraphQL refreshes.
-     */
+    /** Returns cached dangerous link domains for the active user. */
     static java.util.Set<String> readDangerousLinkDomains(Context context) {
         String uid = context != null ? resolveUserId(context) : "";
         if (uid == null) uid = "";

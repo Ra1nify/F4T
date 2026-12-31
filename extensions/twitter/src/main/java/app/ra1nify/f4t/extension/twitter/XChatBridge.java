@@ -33,13 +33,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Runtime bridge into the host XChat (dmv2) ObjectGraph.
- *
- * Drives real-time WebSocket sync, E2EE text/link/media sending, server-side read
- * receipts, E2EE media decryption, and live dm_entry write notifications without
- * hardcoding obfuscated class or method names.
- */
+/** Bridge to host XChat: sync, E2EE messaging, media decryption, and receipts. */
 final class XChatBridge {
 
     interface BoolCallback {
@@ -114,10 +108,7 @@ final class XChatBridge {
         return resolveActiveGraph() != null && getClassName("sendHandler") != null;
     }
 
-    /**
-     * Deterministically resolves the XChat ObjectGraph for the active user ID via
-     * StockUserGraph (UserComponentProvider -> z3 -> com.x.dms.di.p).
-     */
+    /** Resolves the XChat ObjectGraph for the active user. */
     private static Object resolveActiveGraph() {
         long activeUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
         if (activeUid <= 0L) return null;
@@ -160,7 +151,7 @@ final class XChatBridge {
         MAIN.postDelayed(LIVE_REFRESH_TASK, LIVE_DEBOUNCE_MS);
     }
 
-    /** Triggers immediate XWS Hybrid Pull sync (and reconnect if socket was closed). */
+    /** Triggers immediate XChat sync. */
     static void triggerSync() {
         final Object graph = resolveActiveGraph();
         if (graph == null) return;
@@ -178,10 +169,7 @@ final class XChatBridge {
                         Log.w(TAG, "XChat triggerSync: sync controller type mismatch");
                         return;
                     }
-                    // Invoke only the two known sync entry points (hybrid pull + reconnect).
-                    // Never blind-invoke every void method: a future close/clear/stop
-                    // method on this controller must not run here. Prefer verified
-                    // host r30 names c/d on the registered type; fall back to first candidates.
+                    // Invoke known sync entry points.
                     Method preferredC = null;
                     Method preferredD = null;
                     java.util.List<Method> fallbacks = new java.util.ArrayList<>();
@@ -239,7 +227,7 @@ final class XChatBridge {
         sendReplyText(conversationId, text, null, callback);
     }
 
-    /** Sends a structured reply (or plain text when replyTarget is null) via MessageSendHandler. */
+    /** Sends a reply message. */
     static void sendReplyText(final String conversationId, final String text,
                               final MessagesModel.Message replyTarget,
                               final BoolCallback callback) {
@@ -294,7 +282,7 @@ final class XChatBridge {
         });
     }
 
-    /** Forwards a message (including encrypted media attachment when present) to targetConvId. */
+    /** Forwards a message to a conversation. */
     static void forwardMessage(final Context context, final String sourceConversationId,
                                final String targetConversationId,
                                final MessagesModel.Message message,
@@ -307,10 +295,7 @@ final class XChatBridge {
                 java.util.Collections.singletonList(targetConversationId), message, callback);
     }
 
-    /**
-     * Forwards a message (including encrypted media attachment when present) to up to 5
-     * target conversations. Encrypted media is decrypted once using {@code sourceConversationId}.
-     */
+    /** Forwards a message to up to five conversations. */
     static void forwardMessageToMany(final Context context, final String sourceConversationId,
                                      final List<String> targetConversationIds,
                                      final MessagesModel.Message message,
@@ -1034,10 +1019,7 @@ final class XChatBridge {
         }
     }
 
-    /**
-     * Sends a local image/video/gif URI (with optional caption) through the host E2EE
-     * MessageSendHandler (which handles compression, XChaCha20 encryption, and upload).
-     */
+    /** Sends a local media URI through the host E2EE send handler. */
     static void sendMedia(final Context context, final String conversationId,
                           final Uri uri, final String mimeType, final String caption,
                           final BoolCallback callback) {
@@ -1184,10 +1166,7 @@ final class XChatBridge {
         });
     }
 
-    /**
-     * Requests the host media resolver to download and decrypt an E2EE attachment to disk.
-     * On completion, re-queries dm_local_attachment for the decrypted local path.
-     */
+    /** Requests host decryption of an E2EE attachment and resolves its local path. */
     static void resolveEncryptedMedia(final Context context,
                                       final String conversationId,
                                       final MessagesModel.Message msg,
@@ -1257,10 +1236,7 @@ final class XChatBridge {
         }
     }
 
-    /**
-     * Exact port of X 12.53.0 {@code com.x.dms.cg.d(keyA, keyB)}: orders keys by numeric user ID,
-     * folds byte-wise sums mod 10^60, and formats 12 blocks of 5 zero-padded digits.
-     */
+    /** Computes the 12x5-digit safety number from two keys. */
     static List<String> computeSafetyNumberBlocks(long myUserId, byte[] myKey,
                                                   long peerUserId, byte[] peerKey) {
         if (myKey == null || peerKey == null || myKey.length < 20 || peerKey.length < 20) {
@@ -1333,10 +1309,7 @@ final class XChatBridge {
         });
     }
 
-    /**
-     * Drives X's host {@code com.x.dms.mi.v(pin, cont)} Juicebox recovery flow.
-     * Never logs or persists the PIN / recovery code.
-     */
+    /** Runs the host Juicebox PIN recovery flow. */
     static void recoverKeyWithPin(final String pin, final KeyRecoveryCallback cb) {
         if (pin == null || pin.trim().isEmpty()) {
             MessagesModel.KeyRecoveryResult empty = new MessagesModel.KeyRecoveryResult();
@@ -1396,11 +1369,7 @@ final class XChatBridge {
         });
     }
 
-    /**
-     * Creates a custom XChat passcode backup of the current device keys through the
-     * host keypair manager's create flow (Custom passcode type), mirroring stock
-     * onboarding. Never logs or persists the PIN.
-     */
+    /** Creates an XChat passcode backup of device keys. */
     static void createPasscode(final String pin, final BoolCallback cb) {
         if (pin == null || pin.trim().isEmpty()) {
             notifyBool(cb, false, "invalid_pin");
@@ -1491,11 +1460,7 @@ final class XChatBridge {
         return res.getClass().getSimpleName();
     }
 
-    /**
-     * Deletes this device's local XChat key material (see DmStore). The server backup
-     * is untouched; callers must only offer this while a host backup is registered so
-     * the state stays recoverable via PIN unlock. Never logs key material.
-     */
+    /** Deletes local XChat key material. */
     static void deleteLocalKeys(final BoolCallback cb) {
         if (cb == null) return;
         POOL.execute(new Runnable() {
@@ -1519,11 +1484,7 @@ final class XChatBridge {
         });
     }
 
-    /**
-     * Fetches the 12x5-digit safety number blocks for a 1:1 peer.
-     * Prefers host {@code com.x.dms.handler.v2.a(peerUserId, cont)} (network-aware),
-     * falling back to cached {@code dm_public_key_cache} using X's exact {@code cg.d} formula.
-     */
+    /** Fetches safety number blocks for a 1:1 peer. */
     static void fetchSafetyNumber(final Context context, final String peerUserId,
                                   final SafetyNumberCallback cb) {
         if (cb == null) return;
@@ -2090,7 +2051,7 @@ final class XChatBridge {
             out.reason = MessagesModel.KeyRecoveryResult.TRANSIENT;
             return;
         }
-        // Success (`ne`) wraps recovered byte[] key material (do NOT expose/log bytes).
+        // Success result wraps recovered key bytes.
         for (Field f : res.getClass().getDeclaredFields()) {
             if (Modifier.isStatic(f.getModifiers())) continue;
             if (f.getType() == byte[].class) {
@@ -2329,10 +2290,7 @@ final class XChatBridge {
         }
     }
 
-    /**
-     * Constructs com.x.dm.api.d0 (NeedsProcessing) wrapping kc(k1, a3) so tt.j's
-     * cast to com.x.dm.api.ib succeeds instead of throwing ClassCastException on f4.
-     */
+    /** Wraps a result as NeedsProcessing for host cast compatibility. */
     private static Object buildPendingMediaAttachment(File file, String mimeType) {
         Class<?> needsProcCls = loadClass("needsProcessingAttachment");
         Class<?> unprocessedCls = loadClass("unprocessedMedia");
@@ -2687,9 +2645,7 @@ final class XChatBridge {
                 : proxyCont;
         args[contIdx] = contArg;
 
-        // Run invoke+await on a dedicated cached pool, not a shared POOL send thread.
-        // Inner await owns TIMEOUT_SEC; outer get is a slightly longer guard so the
-        // inner timeout/failure surfaces first with its original exception type.
+        // Run invoke+await on a dedicated pool.
         Future<Object> future = SUSPEND_POOL.submit(new Callable<Object>() {
             @Override
             public Object call() throws Exception {
@@ -2752,10 +2708,7 @@ final class XChatBridge {
                 });
     }
 
-    /**
-     * Wraps a Proxy Continuation inside kotlin-stdlib's concrete ContinuationImpl subclass
-     * with state t=1 so resumeWith(result) immediately forwards result to our completion proxy.
-     */
+    /** Wraps a proxy continuation in a ContinuationImpl subclass. */
     private static Object wrapAsContinuationImpl(ClassLoader cl, Object completionProxy)
             throws Exception {
         Class<?> implClass = Class.forName(
@@ -2777,8 +2730,7 @@ final class XChatBridge {
             }
         }
         if (instance == null) {
-            // R8 strips synthetic constructors on createCoroutineFromSuspendFunction$2;
-            // allocate via Unsafe and populate BaseContinuationImpl.completion & _context.
+            // Allocate ContinuationImpl via Unsafe and populate completion/context.
             Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
             Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
             theUnsafe.setAccessible(true);
@@ -2804,7 +2756,7 @@ final class XChatBridge {
                 }
             }
         }
-        // Advance state machine from 0 -> 1 so invokeSuspend(res) returns res straight to completion.
+        // Set state=1 for completion forwarding.
         for (Field f : implClass.getDeclaredFields()) {
             if (f.getType() == byte.class) {
                 f.setAccessible(true);
@@ -3021,7 +2973,7 @@ final class XChatBridge {
                         notifyCreateGroup(callback, false, "invalid_group_members");
                         return;
                     }
-                    // Host createGroup expects creator in the admins set (x1.b).
+                    // Include creator in group admins.
                     Set<Object> allMembers = new LinkedHashSet<Object>(members);
                     allMembers.add(selfJh);
                     Set<Object> admins = Collections.singleton(selfJh);
@@ -3164,7 +3116,7 @@ final class XChatBridge {
                         Object jh = wrapUserIdForGraph(cl, uid);
                         if (jh != null) targets.add(jh);
                     }
-                    // Host x7 rejects mixing self-leave with removing other members.
+                    // Handle self-leave separately from member removal.
                     if (targets.isEmpty() || (hasSelf && hasOther)) {
                         notifyBool(callback, false, "invalid_remove_targets");
                         return;
@@ -3617,7 +3569,7 @@ final class XChatBridge {
     private static String extractXResultError(Object res) {
         if (res == null) return "null_result";
         if (isFailureResult(res)) return String.valueOf(res);
-        // com.x.result.b (Failure) holds a non-static Throwable field; c (Success) holds Object a.
+        // Result classes: Failure holds Throwable; Success holds Object.
         try {
             for (Field f : res.getClass().getDeclaredFields()) {
                 if (Modifier.isStatic(f.getModifiers())) continue;

@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/** Compose backend for posting, media, polls, drafts, and schedules. */
 final class StockComposeService implements BackendServices.ComposeService {
 
     private static final String POLL_CARD_CREATE_URL =
@@ -754,8 +755,7 @@ final class StockComposeService implements BackendServices.ComposeService {
                     JSONObject vars = new JSONObject();
                     vars.put("post", StockHarpyBackend.buildPostTweetRequestInput(
                             text, replyToTweetId, quoteUrl, mediaIds));
-                    // In 12.53 the app passes kotlin.time.Instant.a (epoch seconds) as
-                    // execute_at (Int53) the same way CreateScheduledPost does.
+                    // execute_at is epoch seconds (Int53).
                     vars.put("execute_at", Long.valueOf(executeAtMs / 1000L));
                     StockHttpJsonEngine.HttpJsonResult res =
                             StockHttpJsonEngine.executeGraphqlPost(uid, "scheduledCreate", vars);

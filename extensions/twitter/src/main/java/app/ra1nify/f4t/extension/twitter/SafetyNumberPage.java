@@ -26,12 +26,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * 1:1 Harpy port of X 12.53.0 {@code com.x.dms.components.safetynumber}:
- * displays the 12x5-digit safety number grid (exact {@code cg.d} computation / host {@code v2.a}),
- * lets users verify a pasted code (space-stripped exact match), and persists/syncs the peer's
- * verified flag via host {@code v2.b}.
- */
+/** Safety number verification page. */
 final class SafetyNumberPage implements HarpyPage {
 
     interface Host {

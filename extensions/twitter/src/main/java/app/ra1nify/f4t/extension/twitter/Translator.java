@@ -11,11 +11,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Tweet translation entrypoint: provider preference and system handoff only.
- * Network translation goes through the backend facade (Google, Microsoft Edge,
- * Lingva, or stock X GraphQL), selected by the translateProvider pref.
- */
+/** Translation entry point using the configured provider. */
 final class Translator {
 
     static final String PREF_PROVIDER = "translateProvider";

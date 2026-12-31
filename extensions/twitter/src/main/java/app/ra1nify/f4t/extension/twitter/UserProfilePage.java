@@ -31,10 +31,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * User profile page from one seed author model plus the captured timeline
- * tweets by that author. Bio and follower counts are pending host data.
- */
+/** User profile page with header, tabs, and profile actions. */
 final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
 
     interface Host {
@@ -3930,10 +3927,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         }
     }
 
-    /**
-     * Minimal framework horizontal pager: keeps one page attached and visible,
-     * preserves offscreen pages' layout/scroll state, and switches on swipe.
-     */
+    /** Horizontal pager keeping one page attached. */
     private static final class ProfilePager extends FrameLayout {
 
         interface Listener {
@@ -4271,8 +4265,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
     @Override
     public void onShow() {
         if (destroyed || !HarpyBackend.isReady()) return;
-        // Retry the active tab if its first fetch never ran (backend not ready
-        // at create time); ensureTabLoaded itself guards in-flight/loaded tabs.
+        // Retry active tab if initial fetch did not run.
         ensureTabLoaded(activeTabId());
     }
 

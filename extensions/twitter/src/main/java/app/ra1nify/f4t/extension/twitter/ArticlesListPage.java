@@ -27,10 +27,7 @@ import java.util.Set;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Displays the signed-in user's Draft and Published X Articles with pull-to-refresh,
- * pagination, and per-item actions (edit, open in X, unpublish, delete).
- */
+/** Article list with refresh, pagination, and article actions. */
 final class ArticlesListPage implements HarpyPage {
 
     interface Host {

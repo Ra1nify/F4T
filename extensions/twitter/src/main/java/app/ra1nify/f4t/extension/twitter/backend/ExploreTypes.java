@@ -7,7 +7,7 @@ import app.ra1nify.f4t.extension.twitter.UserModel;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Host-agnostic DTOs for the server-driven Explore page. */
+/** Explore page data models. */
 public final class ExploreTypes {
 
     private ExploreTypes() {

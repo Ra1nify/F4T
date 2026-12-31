@@ -39,10 +39,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * In-app media picker backed by MediaStore with permission gating, recent-first ordering,
- * type tabs, album filters, and multi-select limits matching the composer.
- */
+/** MediaStore picker with permission gating, filters, and multi-select. */
 final class MediaPickerPage implements HarpyPage {
 
     interface Host {

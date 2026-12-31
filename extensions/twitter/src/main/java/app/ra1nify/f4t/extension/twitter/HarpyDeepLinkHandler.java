@@ -27,10 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Handles incoming intents, system share (compose / share-to-DM), Grok/call-link routing,
- * and internal x.com / twitter:// URL dispatch for HarpyActivity.
- */
+/** Handles incoming intents, share actions, call links, and X URL routing. */
 final class HarpyDeepLinkHandler {
 
     static final String EXTRA_DEEPLINK_CONSUMED = "f4t_deeplink_consumed";
@@ -262,7 +259,7 @@ final class HarpyDeepLinkHandler {
                 }
             }
         } catch (Throwable ignored) {
-            // Malformed or unexpected EXTRA_STREAM/ClipData payloads are ignored safely.
+            // Ignore malformed share payloads.
         }
         return new ArrayList<Uri>(result);
     }

@@ -22,10 +22,7 @@ import java.util.Locale;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 
-/**
- * Displays the chronological edit history of a post using Harpy-styled timeline connectors
- * and TweetCardView entries.
- */
+/** Post edit history page. */
 final class EditHistoryPage implements HarpyPage {
 
     interface Host {

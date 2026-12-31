@@ -24,13 +24,7 @@ import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 import app.ra1nify.f4t.extension.twitter.backend.BackendServices;
 
-/**
- * Relationship user list page (Following, Followers, Retweeters, ListMembers).
- *
- * Renders real LegacyUserCardView rows whenever the target stream is captured
- * (or supplied via setUsers); otherwise shows Harpy UserPlaceholder shimmers
- * followed by an honest empty state with a deep link to the host list.
- */
+/** Relationship user list page for following, followers, retweeters, and list members. */
 final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
 
     interface Host {
@@ -479,7 +473,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
 
                     @Override
                     public void onError(BackendTypes.Error err) {
-                        // Keep the initial single-kind relation list when tabs fail to load.
+                        // Keeps the initial relation list on tab failure.
                     }
                 });
     }

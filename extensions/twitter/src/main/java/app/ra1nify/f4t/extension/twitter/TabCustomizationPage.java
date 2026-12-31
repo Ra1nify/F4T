@@ -23,12 +23,7 @@ import java.util.List;
 import app.ra1nify.f4t.extension.twitter.backend.HarpyBackend;
 import app.ra1nify.f4t.extension.twitter.backend.BackendTypes;
 
-/**
- * Full Harpy tab customization page (vol 02 section 4.2):
- * Reset to default, per-tab icon picker, editable name (empty allowed for icon-only),
- * up/down reordering, hide toggle for default tabs, delete for list tabs, and
- * "add list" card supporting up to 10 custom Twitter List tabs.
- */
+/** Tab customization page: icon, name, order, visibility, and list tabs. */
 final class TabCustomizationPage implements HarpyPage {
 
     interface Host {
@@ -228,7 +223,7 @@ final class TabCustomizationPage implements HarpyPage {
         });
         card.addView(iconSlot);
 
-        // Editable name field (empty allowed -> icon-only capsule)
+        // Editable name field.
         LinearLayout nameWrap = new LinearLayout(activity);
         nameWrap.setOrientation(LinearLayout.VERTICAL);
         EditText nameField = new EditText(activity);

@@ -13,16 +13,12 @@ import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.widget.ImageView;
 
-/**
- * Monochrome Canvas/Path icons drawn in a 24x24 logical space.
- * Geometry follows dev/harpy_ref/07-icon-map.md section 2.
- * Stroke baseline: 1.75 logical units, ROUND cap/join; filled variants use FILL.
- */
+/** Canvas-drawn monochrome icons. */
 final class HarpyIcons {
 
     /** Drawn icons from the replacement plan (P0/P1), plus general extras. */
     enum Icon {
-        // Navigation & home shell (plan section 2.1)
+        // Navigation and shell icons
         BAR_CHART,
         MENU,
         HOME,
@@ -36,7 +32,7 @@ final class HarpyIcons {
         FILTER,
         FILTER_FILLED,
 
-        // Tweet card & interaction actions (plan section 2.2)
+        // Tweet action icons
         REPLY,
         REPLY_ALL,
         BUBBLE_LEFT,
@@ -45,7 +41,7 @@ final class HarpyIcons {
         HEART_SOLID,
         EYE,
 
-        // Profile, media player, menus (plan section 2.3)
+        // Profile, media, and menu icons
         GRID_2X2,
         SPLIT_1X2,
         PLAY,
@@ -53,12 +49,12 @@ final class HarpyIcons {
         OPEN_EXTERNAL,
         SHARE,
 
-        // General drawn equivalents
+        // General icons
         ELLIPSIS_VERTICAL,
         BACK_CHEVRON,
         BOOKMARK,
 
-        // R6/R7 alignment additions (vol 06/07/11/18/21)
+        // Additional icons
         CLOSE,
         DOWNLOAD,
         COPY,
@@ -140,7 +136,7 @@ final class HarpyIcons {
         }
     }
 
-    /** Re-renders an existing icon view (icon/state swap), per the plan sketch. */
+    /** Updates an existing icon view. */
     static void setIcon(ImageView view, Icon icon, int sizePx, int color) {
         if (view == null || icon == null) return;
         int size = sizePx > 0 ? sizePx : defaultSizePx(view.getContext());
