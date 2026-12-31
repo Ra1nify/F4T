@@ -58,6 +58,7 @@ final class SearchPage implements HarpyPage {
     private String selectedLocationName = "worldwide";
     private boolean trendsRefreshing;
     private boolean trendsError;
+    private String trendsErrorDetail = "";
     private boolean trendsFetched;
     private int trendsGeneration;
     private final java.util.List<String[]> trendRows = new java.util.ArrayList<>();
@@ -207,36 +208,26 @@ final class SearchPage implements HarpyPage {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
-                        final java.util.List<String[]> trends = null;
-
-                if (destroyed) return;
-                activity.runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
-                        if (generation != trendsGeneration || requestedWoeid != selectedWoeid) {
-                            trendsRefreshing = false;
-                            updateRefreshState();
-                            renderTrends();
-                            return;
-                        }
-                        trendsRefreshing = false;
-                        trendsFetched = true;
-                        updateRefreshState();
-                        if (trends != null && !trends.isEmpty()) {
-                            trendsError = false;
-                            trendRows.clear();
-                            trendRows.addAll(trends);
-                            sortTrendRows();
-                            renderTrends();
-                        } else {
-                            trendsError = trends == null;
-                            renderTrends();
-                        }
-                    }
-                });
-            
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (destroyed) return;
+                                if (generation != trendsGeneration || requestedWoeid != selectedWoeid) {
+                                    trendsRefreshing = false;
+                                    updateRefreshState();
+                                    renderTrends();
+                                    return;
+                                }
+                                trendsRefreshing = false;
+                                trendsFetched = true;
+                                updateRefreshState();
+                                trendsError = true;
+                                trendsErrorDetail = ErrorRetryView.formatError("SearchPage", err);
+                                renderTrends();
+                            }
+                        });
                     }
                 });
     }
@@ -613,7 +604,7 @@ final class SearchPage implements HarpyPage {
                     }
 
                     @Override
-                    public void onOpenExploreInX() {
+                    public void onOpenExplore() {
                         if (host != null) host.onOpenExplore();
                     }
                 });
@@ -673,6 +664,7 @@ final class SearchPage implements HarpyPage {
             if (trendsError) {
                 trendsBox.addView(new ErrorRetryView(activity, theme,
                         HarpyI18n.t("search.error_trends", "error requesting trends"),
+                        trendsErrorDetail,
                         new Runnable() {
                             @Override
                             public void run() {

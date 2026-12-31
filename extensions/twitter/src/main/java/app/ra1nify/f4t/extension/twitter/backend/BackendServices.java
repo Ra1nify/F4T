@@ -678,6 +678,67 @@ public final class BackendServices {
                         BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
             }
         }
+
+        /** Fetches email and phone info via GET /1.1/users/email_phone_info.json. */
+        default void fetchEmailPhoneInfo(
+                BackendTypes.Callback<BackendTypes.AccountEmailPhoneInfo> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Removes the bound phone number via POST /1.1/device/unregister.json. */
+        default void deletePhoneNumber(BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Updates account password via POST /i/account/change_password.json. */
+        default void changePassword(String currentPassword, String newPassword,
+                                    String confirmPassword,
+                                    BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches two-factor authentication status via TwoFactorAuthSettingsQuery. */
+        default void fetchTwoFactorStatus(
+                BackendTypes.Callback<BackendTypes.TwoFactorAuthStatus> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches the active backup code via GET /1.1/account/backup_code.json. */
+        default void fetchBackupCode(BackendTypes.Callback<String> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Generates a new backup code via POST /1.1/account/backup_code.json. */
+        default void regenerateBackupCode(BackendTypes.Callback<String> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches registered passkeys via GetPasskeysQuery. */
+        default void fetchPasskeys(
+                BackendTypes.Callback<List<BackendTypes.PasskeyItem>> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
     }
 
     public interface CommunityService {

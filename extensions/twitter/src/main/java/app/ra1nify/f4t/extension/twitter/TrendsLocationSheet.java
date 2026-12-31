@@ -30,7 +30,7 @@ final class TrendsLocationSheet {
     interface Listener {
         void onLocationSelected(int woeid, String name);
 
-        void onOpenExploreInX();
+        void onOpenExplore();
     }
 
     static final int WOEID_WORLDWIDE = 1;
@@ -573,11 +573,11 @@ final class TrendsLocationSheet {
         row.setPadding(dp(12), dp(10), dp(12), dp(8));
 
         ImageView iconView = HarpyIcons.create(
-                activity, HarpyIcons.Icon.OPEN_EXTERNAL, dp(16), theme.primary);
+                activity, HarpyIcons.Icon.SEARCH, dp(16), theme.primary);
         row.addView(iconView, new LinearLayout.LayoutParams(dp(16), dp(16)));
 
         TextView text = new TextView(activity);
-        text.setText(HarpyI18n.t("trends.open_explore_x", "open explore in X"));
+        text.setText(HarpyI18n.t("trends.open_explore", "open explore"));
         text.setTextSize(14 + theme.fontDelta);
         text.setTypeface(Fonts.comfortaaLight(activity));
         text.setTextColor(theme.primary);
@@ -589,7 +589,7 @@ final class TrendsLocationSheet {
             @Override
             public void onClick(View v) {
                 dismiss();
-                listener.onOpenExploreInX();
+                listener.onOpenExplore();
             }
         });
         return row;

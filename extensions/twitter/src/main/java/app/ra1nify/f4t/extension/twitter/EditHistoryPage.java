@@ -59,6 +59,7 @@ final class EditHistoryPage implements HarpyPage {
     private boolean loading;
     private boolean loadError;
     private String lastErrorMessage = "";
+    private String lastErrorDetail = "";
     private int generation;
     private boolean destroyed;
 
@@ -312,8 +313,10 @@ final class EditHistoryPage implements HarpyPage {
                                 if (versions.isEmpty()) {
                                     loadError = true;
                                     lastErrorMessage = msg;
+                                    lastErrorDetail = ErrorRetryView.formatError("EditHistory", error);
                                 } else {
-                                    HarpyToast.show(activity, theme, msg, false);
+                                    HarpyToast.show(activity, theme,
+                                            ErrorRetryView.formatError("EditHistory", error), true);
                                 }
                                 updateStateVisibility();
                             }
@@ -478,7 +481,10 @@ final class EditHistoryPage implements HarpyPage {
 
         if (loadingBox != null) loadingBox.setVisibility(showLoading ? View.VISIBLE : View.GONE);
         if (errorView != null) {
-            if (showError) errorView.setMessage(lastErrorMessage);
+            if (showError) {
+                errorView.setMessage(lastErrorMessage);
+                errorView.setDetail(lastErrorDetail);
+            }
             errorView.setVisibility(showError ? View.VISIBLE : View.GONE);
         }
         if (emptyBox != null) emptyBox.setVisibility(showEmpty ? View.VISIBLE : View.GONE);

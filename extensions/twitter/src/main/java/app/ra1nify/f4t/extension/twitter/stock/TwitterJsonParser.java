@@ -1386,6 +1386,7 @@ public final class TwitterJsonParser {
         if (json == null) return s;
         s.screenName = optStringSafe(json, "screen_name");
         s.language = optStringSafe(json, "language");
+        s.countryCode = optStringSafe(json, "country_code");
         s.isProtected = json.optBoolean("protected", false);
         s.displaySensitiveMedia = json.optBoolean("display_sensitive_media", false);
         s.discoverableByEmail = json.optBoolean("discoverable_by_email", false);
@@ -1404,7 +1405,135 @@ public final class TwitterJsonParser {
                 json.optBoolean("allow_logged_out_device_personalization", false);
         s.altTextComposeEnabled = json.optBoolean("alt_text_compose_enabled", false);
         s.protectPasswordReset = json.optBoolean("protect_password_reset", false);
+        JSONArray ssoArr = json.optJSONArray("ext_sso_connections");
+        if (ssoArr != null) {
+            for (int i = 0; i < ssoArr.length(); i++) {
+                JSONObject item = ssoArr.optJSONObject(i);
+                if (item == null) continue;
+                String provider = optStringSafe(item, "sso_provider");
+                if (provider.isEmpty()) continue;
+                String idHash = optStringSafe(item, "sso_id_hash");
+                s.ssoConnections.add(new BackendTypes.SsoConnectionItem(provider, idHash));
+            }
+        }
         return s;
+    }
+
+    public static BackendTypes.AccountEmailPhoneInfo parseEmailPhoneInfo(JSONObject json) {
+        BackendTypes.AccountEmailPhoneInfo info = new BackendTypes.AccountEmailPhoneInfo();
+        if (json == null) return info;
+        JSONArray emails = json.optJSONArray("emails");
+        if (emails != null) {
+            String firstEmail = "";
+            boolean firstVerified = false;
+            for (int i = 0; i < emails.length(); i++) {
+                JSONObject e = emails.optJSONObject(i);
+                if (e == null) continue;
+                String addr = optStringSafe(e, "email").trim();
+                if (addr.isEmpty()) continue;
+                boolean verified = e.optBoolean("email_verified", false);
+                if (firstEmail.isEmpty()) {
+                    firstEmail = addr;
+                    firstVerified = verified;
+                }
+                if (verified) {
+                    info.email = addr;
+                    info.emailVerified = true;
+                    break;
+                }
+            }
+            if (info.email.isEmpty()) {
+                info.email = firstEmail;
+                info.emailVerified = firstVerified;
+            }
+        }
+        JSONArray phones = json.optJSONArray("phone_numbers");
+        if (phones != null) {
+            String firstPhone = "";
+            boolean firstVerified = false;
+            for (int i = 0; i < phones.length(); i++) {
+                JSONObject p = phones.optJSONObject(i);
+                if (p == null) continue;
+                String num = optStringSafe(p, "phone_number").trim();
+                if (num.isEmpty()) continue;
+                boolean verified = p.optBoolean("phone_number_verified", false);
+                if (firstPhone.isEmpty()) {
+                    firstPhone = num;
+                    firstVerified = verified;
+                }
+                if (verified) {
+                    info.phoneNumber = num;
+                    info.phoneVerified = true;
+                    break;
+                }
+            }
+            if (info.phoneNumber.isEmpty()) {
+                info.phoneNumber = firstPhone;
+                info.phoneVerified = firstVerified;
+            }
+        }
+        return info;
+    }
+
+    public static BackendTypes.TwoFactorAuthStatus parseTwoFactorAuthStatus(JSONObject root) {
+        BackendTypes.TwoFactorAuthStatus status = new BackendTypes.TwoFactorAuthStatus();
+        if (root == null) return status;
+        JSONObject obj = findObjectByKey(root, "two_factor_auth_settings_v2", 0);
+        if (obj == null) obj = root;
+        status.enabled = obj.optBoolean("two_factor_auth_enabled", false);
+        JSONArray methods = obj.optJSONArray("enabled_methods");
+        if (methods != null) {
+            for (int i = 0; i < methods.length(); i++) {
+                String m = methods.optString(i, "").trim();
+                if (!m.isEmpty() && !"null".equalsIgnoreCase(m)) {
+                    status.enabledMethods.add(m);
+                }
+            }
+        }
+        return status;
+    }
+
+    public static String parseBackupCode(JSONObject json) {
+        if (json == null) return "";
+        JSONArray codes = json.optJSONArray("codes");
+        if (codes == null) return "";
+        for (int i = 0; i < codes.length(); i++) {
+            String code = codes.optString(i, "").trim();
+            if (!code.isEmpty() && !"null".equalsIgnoreCase(code)) {
+                return code;
+            }
+        }
+        return "";
+    }
+
+    public static List<BackendTypes.PasskeyItem> parsePasskeys(JSONObject root) {
+        List<BackendTypes.PasskeyItem> out = new ArrayList<BackendTypes.PasskeyItem>();
+        if (root == null) return out;
+        JSONArray arr = null;
+        JSONObject data = root.optJSONObject("data");
+        if (data != null) {
+            JSONObject userResult = data.optJSONObject("user_result");
+            JSONObject result = userResult != null ? userResult.optJSONObject("result") : null;
+            if (result != null) {
+                arr = result.optJSONArray("passkey_result");
+                if (arr == null) arr = result.optJSONArray("passkey_auth_settings_with_view");
+            }
+        }
+        if (arr == null) {
+            arr = findArrayUnderKeys(root,
+                    new String[]{"passkey_result", "passkey_auth_settings_with_view"}, 0);
+        }
+        if (arr == null) return out;
+        for (int i = 0; i < arr.length(); i++) {
+            JSONObject obj = arr.optJSONObject(i);
+            if (obj == null) continue;
+            BackendTypes.PasskeyItem item = new BackendTypes.PasskeyItem();
+            item.id = optStringSafe(obj, "id");
+            item.clientType = optStringSafe(obj, "client_type");
+            item.createdAtMs = normalizeEpochMs(optLongAny(obj, "created_at_ms"));
+            out.add(item);
+        }
+        return out;
     }
 
     public static BackendTypes.TranslationResult parseTranslation(JSONObject root) {

@@ -37,8 +37,6 @@ final class ArticlesListPage implements HarpyPage {
         void onArticlesBack();
 
         void openArticleComposer(BackendTypes.ArticleEntityItem article);
-
-        void openArticleUrl(String url);
     }
 
     private static final int TAB_DRAFTS = 0;
@@ -81,6 +79,7 @@ final class ArticlesListPage implements HarpyPage {
     private boolean loadingMore;
     private boolean loadError;
     private String lastErrorMessage = "";
+    private String lastErrorDetail = "";
     private int generation;
     private boolean destroyed;
 
@@ -471,8 +470,10 @@ final class ArticlesListPage implements HarpyPage {
                                 if (reset && items.isEmpty()) {
                                     loadError = true;
                                     lastErrorMessage = msg;
+                                    lastErrorDetail = ErrorRetryView.formatError("ArticlesList", error);
                                 } else {
-                                    HarpyToast.show(activity, theme, msg, false);
+                                    HarpyToast.show(activity, theme,
+                                            ErrorRetryView.formatError("ArticlesList", error), true);
                                 }
                                 updateStateVisibility();
                             }
@@ -497,7 +498,10 @@ final class ArticlesListPage implements HarpyPage {
 
         if (loadingBox != null) loadingBox.setVisibility(showLoading ? View.VISIBLE : View.GONE);
         if (errorView != null) {
-            if (showError) errorView.setMessage(lastErrorMessage);
+            if (showError) {
+                errorView.setMessage(lastErrorMessage);
+                errorView.setDetail(lastErrorDetail);
+            }
             errorView.setVisibility(showError ? View.VISIBLE : View.GONE);
         }
         if (emptyBox != null) {
@@ -538,18 +542,6 @@ final class ArticlesListPage implements HarpyPage {
                     }
                 }));
         if (isPublished && item.restId != null && !item.restId.isEmpty()) {
-            menuItems.add(new HarpyMenu.Item(
-                    HarpyIcons.Icon.OPEN_EXTERNAL,
-                    HarpyI18n.t("articles.action_open_x", "open in X"),
-                    false, false,
-                    new Runnable() {
-                        @Override
-                        public void run() {
-                            if (host != null) {
-                                host.openArticleUrl("https://x.com/i/article/" + item.restId);
-                            }
-                        }
-                    }));
             menuItems.add(new HarpyMenu.Item(
                     HarpyIcons.Icon.EYE_SLASH,
                     HarpyI18n.t("articles.action_unpublish", "unpublish"),

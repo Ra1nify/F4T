@@ -605,9 +605,7 @@ public final class MediaViewerActivity extends Activity {
             finish();
             return;
         }
-        TweetModel stub = new TweetModel();
-        stub.tweetId = tweetId;
-        NavIntents.openTweet(this, stub);
+        finish();
     }
 
     private boolean movePage(int delta) {

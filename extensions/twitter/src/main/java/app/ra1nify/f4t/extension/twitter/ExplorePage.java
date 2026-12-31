@@ -359,10 +359,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                     @Override
                     public void onError(BackendTypes.Error err) {
                         if (destroyed) return;
-                        final String message = err != null && err.message != null
-                                && !err.message.isEmpty()
-                                ? err.message : HarpyI18n.t("common.load_failed",
-                                "something went wrong");
+                        final String message = ErrorRetryView.formatError("ExplorePage", err);
                         activity.runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -445,10 +442,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                     @Override
                     public void onError(BackendTypes.Error err) {
                         if (destroyed) return;
-                        final String message = err != null && err.message != null
-                                && !err.message.isEmpty()
-                                ? err.message : HarpyI18n.t("common.load_failed",
-                                "something went wrong");
+                        final String message = ErrorRetryView.formatError("ExplorePage", err);
                         activity.runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -625,7 +619,9 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
             return;
         }
         if (!tabsError.isEmpty() && tabs.isEmpty()) {
-            feedBox.addView(new ErrorRetryView(activity, theme, tabsError,
+            feedBox.addView(new ErrorRetryView(activity, theme,
+                    HarpyI18n.t("common.load_failed", "something went wrong"),
+                    tabsError,
                     new Runnable() {
                         @Override
                         public void run() {
@@ -645,7 +641,9 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
         }
         ExploreTypes.ExploreFeed feed = feedByTab.get(tab.id);
         if (!feedError.isEmpty() && feed == null) {
-            feedBox.addView(new ErrorRetryView(activity, theme, feedError,
+            feedBox.addView(new ErrorRetryView(activity, theme,
+                    HarpyI18n.t("common.load_failed", "something went wrong"),
+                    feedError,
                     new Runnable() {
                         @Override
                         public void run() {
@@ -1096,10 +1094,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                     @Override
                     public void onError(BackendTypes.Error err) {
                         if (destroyed) return;
-                        final String message = err != null && err.message != null
-                                && !err.message.isEmpty()
-                                ? err.message : HarpyI18n.t("common.load_failed",
-                                "something went wrong");
+                        final String message = ErrorRetryView.formatError("ExplorePage", err);
                         activity.runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -1166,10 +1161,7 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
                     @Override
                     public void onError(BackendTypes.Error err) {
                         if (destroyed) return;
-                        final String message = err != null && err.message != null
-                                && !err.message.isEmpty()
-                                ? err.message : HarpyI18n.t("common.load_failed",
-                                "something went wrong");
+                        final String message = ErrorRetryView.formatError("ExplorePage", err);
                         activity.runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -1197,7 +1189,9 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
             return;
         }
         if (!landingError.isEmpty() && landingFeed == null) {
-            feedBox.addView(new ErrorRetryView(activity, theme, landingError,
+            feedBox.addView(new ErrorRetryView(activity, theme,
+                    HarpyI18n.t("common.load_failed", "something went wrong"),
+                    landingError,
                     new Runnable() {
                         @Override
                         public void run() {
@@ -1409,8 +1403,10 @@ final class ExplorePage implements HarpyPage, TweetCardView.Listener {
             ((ListShowPage.Host) host).onListClick(list.id, list.name != null ? list.name : "");
         } else if (activity instanceof HarpyActivity && list.id != null && !list.id.isEmpty()) {
             ((HarpyActivity) activity).openListById(list.id);
-        } else if (list.id != null && !list.id.isEmpty()) {
-            NavIntents.openUrl(activity, "https://twitter.com/i/lists/" + list.id);
+        } else {
+            HarpyToast.show(activity, theme,
+                    HarpyI18n.t("tweet_search.list_open_unavailable", "list unavailable"),
+                    false);
         }
     }
 

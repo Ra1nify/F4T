@@ -122,8 +122,6 @@ final class TweetActionsSheet {
             public void run() {
                 if (listener != null) {
                     listener.onReply(model);
-                } else {
-                    NavIntents.openComposer(activity);
                 }
             }
         }));
@@ -133,8 +131,6 @@ final class TweetActionsSheet {
             public void run() {
                 if (listener != null) {
                     listener.onQuote(model);
-                } else {
-                    NavIntents.openComposer(activity);
                 }
             }
         }));
@@ -377,15 +373,6 @@ final class TweetActionsSheet {
                 }
             }));
         }
-        panel.addView(buildItem(HarpyIcons.Icon.OPEN_EXTERNAL,
-                HarpyI18n.t("action.open_in_x", "open tweet in X"),
-                new RowAction() {
-            @Override
-            public void run() {
-                NavIntents.openTweet(activity, model);
-            }
-        }));
-
         int panelWidth = HarpyLayout.sheetPanelMaxWidthPx(activity);
         overlay.addView(panel, new FrameLayout.LayoutParams(
                 panelWidth > 0 ? panelWidth : ViewGroup.LayoutParams.MATCH_PARENT,

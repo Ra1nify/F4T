@@ -1018,14 +1018,9 @@ final class ChatPage implements HarpyPage {
     }
 
     private void fallbackSendToHost(String text) {
-        if (!text.isEmpty()) {
-            copyToClipboard(text);
-            if (inputField != null) inputField.setText("");
-            HarpyToast.show(activity, theme,
-                    HarpyI18n.t("chat.text_copied", "copied \u2014 paste in X to send"),
-                    false);
-        }
-        NavIntents.openUrl(activity, conversationUrl());
+        HarpyToast.show(activity, theme,
+                HarpyI18n.t("chat.dm_not_ready", "messages backend is not ready yet"),
+                true);
     }
 
     private void copyToClipboard(String text) {
@@ -1037,13 +1032,6 @@ final class ChatPage implements HarpyPage {
             }
         } catch (Throwable ignored) {
         }
-    }
-
-    private String conversationUrl() {
-        if (conversation.conversationId != null && !conversation.conversationId.isEmpty()) {
-            return "https://x.com/messages/" + conversation.conversationId;
-        }
-        return "https://x.com/messages";
     }
 
     private void handleLinkTap(String url) {
@@ -1245,15 +1233,6 @@ final class ChatPage implements HarpyPage {
                         HarpyBackend.get().dm().refresh(activity);
                     }
                 }));
-        panel.addView(sheetRow(overlay, HarpyIcons.Icon.OPEN_EXTERNAL,
-                HarpyI18n.t("chat.open_in_x", "open in X"),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        NavIntents.openUrl(activity, conversationUrl());
-                    }
-                }));
-
         overlay.addView(panel, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         decor.addView(overlay);
     }

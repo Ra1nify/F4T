@@ -179,6 +179,8 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
     // Per-tab request state.
     private boolean profileUserLoading;
     private boolean profileUserError;
+    private String profileUserErrorDetail = "";
+    private String mediaErrorDetail = "";
     private int pendingRetryTab = -1;
     private boolean timelineRequested;
     private boolean timelineLoading;
@@ -886,7 +888,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
             }
 
             @Override
-            public void onError(BackendTypes.Error err) {
+            public void onError(final BackendTypes.Error err) {
                 if (destroyed || generation != profileGeneration) return;
                 activity.runOnUiThread(new Runnable() {
                     @Override
@@ -894,6 +896,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                         if (destroyed || generation != profileGeneration) return;
                         profileUserLoading = false;
                         profileUserError = true;
+                        profileUserErrorDetail = ErrorRetryView.formatError("UserProfilePage", err);
                         pendingRetryTab = -1;
                         updateAllTabStates();
                     }
@@ -1123,7 +1126,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed || generation != profileGeneration) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -1131,20 +1134,11 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                                 if (destroyed || generation != profileGeneration) return;
                                 mediaLoading = false;
                                 mediaRefreshing = false;
-                                if (true || true) {
-                                    mediaLoadError = true;
-                                    if (mediaUrls.isEmpty()) mediaRequested = false;
-                                    if (refresh && !mediaUrls.isEmpty()) {
-                                        showActionError();
-                                    }
-                                    rebuildMediaContent();
-                                    return;
-                                }
-                                mediaLoadError = false;
-                                mediaNextCursor = "";
-                                if (refresh) mediaUrls.clear();
-                                for (String url : dedupeMedia(java.util.Collections.<TweetModel>emptyList())) {
-                                    if (!mediaUrls.contains(url)) mediaUrls.add(url);
+                                mediaLoadError = true;
+                                mediaErrorDetail = ErrorRetryView.formatError("UserProfilePage", err);
+                                if (mediaUrls.isEmpty()) mediaRequested = false;
+                                if (refresh && !mediaUrls.isEmpty()) {
+                                    showActionError();
                                 }
                                 rebuildMediaContent();
                             }
@@ -2892,7 +2886,9 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
             return;
         }
         if (mediaLoadError || (profileUserError && resolvedUserId.isEmpty())) {
+            String detail = mediaLoadError ? mediaErrorDetail : profileUserErrorDetail;
             ErrorRetryView retry = new ErrorRetryView(activity, theme, null,
+                    detail,
                     new Runnable() {
                         @Override
                         public void run() {
@@ -3911,6 +3907,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
             }
             if (mode == MODE_ERROR) {
                 ErrorRetryView retry = new ErrorRetryView(activity, theme, null,
+                        profileUserErrorDetail,
                         new Runnable() {
                             @Override
                             public void run() {

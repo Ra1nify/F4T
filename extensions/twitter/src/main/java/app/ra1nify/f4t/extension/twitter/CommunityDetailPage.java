@@ -118,6 +118,7 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
     private boolean homeLoadingMore;
     private boolean homeLoadError;
     private String homeErrorMessage = "";
+    private String homeErrorDetail = "";
 
     // Media grid state.
     private final List<MediaCell> mediaCells = new ArrayList<>();
@@ -129,6 +130,7 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
     private boolean mediaLoadingMore;
     private boolean mediaLoadError;
     private String mediaErrorMessage = "";
+    private String mediaErrorDetail = "";
 
     // Root & collapsible header views.
     private FrameLayout rootView;
@@ -632,14 +634,6 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
                         copyToClipboard("community_url", url);
                         HarpyToast.show(activity, theme,
                                 HarpyI18n.t("common.link_copied", "link copied"), false);
-                    }
-                }));
-        items.add(new HarpyMenu.Item(HarpyIcons.Icon.OPEN_EXTERNAL,
-                HarpyI18n.t("communities.open_in_x", "open in x"),
-                false, false, new Runnable() {
-                    @Override
-                    public void run() {
-                        if (host != null && !url.isEmpty()) host.openUrl(url);
                     }
                 }));
         if (community != null && community.isMember()) {
@@ -1611,8 +1605,12 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
                                 if (homeTweets.isEmpty()) {
                                     homeLoadError = true;
                                     homeErrorMessage = msg;
+                                    homeErrorDetail = ErrorRetryView.formatError(
+                                            "CommunityDetail", error);
                                 } else {
-                                    HarpyToast.show(activity, theme, msg, false);
+                                    HarpyToast.show(activity, theme,
+                                            ErrorRetryView.formatError("CommunityDetail", error),
+                                            true);
                                 }
                                 updateHomeFooter();
                             }
@@ -1709,8 +1707,12 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
                                 if (mediaCells.isEmpty()) {
                                     mediaLoadError = true;
                                     mediaErrorMessage = msg;
+                                    mediaErrorDetail = ErrorRetryView.formatError(
+                                            "CommunityDetail", error);
                                 } else {
-                                    HarpyToast.show(activity, theme, msg, false);
+                                    HarpyToast.show(activity, theme,
+                                            ErrorRetryView.formatError("CommunityDetail", error),
+                                            true);
                                 }
                                 updateMediaFooter();
                             }
@@ -1737,6 +1739,7 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
                 homeFooterContainer.addView(skel, new FrameLayout.LayoutParams(-1, -2));
             } else if (homeLoadError) {
                 ErrorRetryView err = new ErrorRetryView(activity, theme, homeErrorMessage,
+                        homeErrorDetail,
                         new Runnable() {
                             @Override
                             public void run() {
@@ -1781,6 +1784,7 @@ final class CommunityDetailPage implements HarpyPage, TweetCardView.Listener {
                 mediaFooterContainer.addView(skel, new FrameLayout.LayoutParams(-1, -2));
             } else if (mediaLoadError) {
                 ErrorRetryView err = new ErrorRetryView(activity, theme, mediaErrorMessage,
+                        mediaErrorDetail,
                         new Runnable() {
                             @Override
                             public void run() {

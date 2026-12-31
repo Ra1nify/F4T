@@ -610,7 +610,7 @@ final class CommunitySearchPage implements HarpyPage, TweetCardView.Listener {
                         }
 
                         @Override
-                        public void onError(BackendTypes.Error error) {
+                        public void onError(final BackendTypes.Error error) {
                             if (destroyed || !hasSearched || gen != searchGeneration) return;
                             activity.runOnUiThread(new Runnable() {
                                 @Override
@@ -621,6 +621,10 @@ final class CommunitySearchPage implements HarpyPage, TweetCardView.Listener {
                                     nextCursor = "";
                                     if (postAdapter != null) {
                                         postAdapter.setItems(new ArrayList<TweetModel>());
+                                    }
+                                    if (errorView != null) {
+                                        errorView.setDetail(
+                                                ErrorRetryView.formatError("CommunitySearch", error));
                                     }
                                     applyViewState(STATE_ERROR);
                                 }
@@ -661,7 +665,7 @@ final class CommunitySearchPage implements HarpyPage, TweetCardView.Listener {
                         }
 
                         @Override
-                        public void onError(BackendTypes.Error error) {
+                        public void onError(final BackendTypes.Error error) {
                             if (destroyed || !hasSearched || gen != searchGeneration) return;
                             activity.runOnUiThread(new Runnable() {
                                 @Override
@@ -673,6 +677,10 @@ final class CommunitySearchPage implements HarpyPage, TweetCardView.Listener {
                                     if (communityAdapter != null) {
                                         communityAdapter.setItems(
                                                 new ArrayList<CommunityModel>());
+                                    }
+                                    if (errorView != null) {
+                                        errorView.setDetail(
+                                                ErrorRetryView.formatError("CommunitySearch", error));
                                     }
                                     applyViewState(STATE_ERROR);
                                 }

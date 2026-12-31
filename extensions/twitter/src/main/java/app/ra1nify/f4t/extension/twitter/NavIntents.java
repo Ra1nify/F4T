@@ -16,7 +16,6 @@ import java.util.Locale;
 final class NavIntents {
 
     private static final String TAG = "F4THarpy";
-    private static final String COMPOSER_ACTIVITY = "com.twitter.composer.ComposerActivity";
     private static final String MAIN_ACTIVITY = "com.x.android.main.MainActivity";
 
     private NavIntents() {
@@ -167,48 +166,6 @@ final class NavIntents {
         } catch (Throwable ignored) {
         }
         return null;
-    }
-
-    static void openTweet(Context context, TweetModel model) {
-        if (model != null && model.tweetId > 0) {
-            openUrl(context, "https://twitter.com/i/status/" + model.tweetId);
-        }
-    }
-
-    static void openAuthor(Context context, TweetModel model) {
-        if (context == null || model == null || model.authorHandle == null) return;
-        String handle = model.authorHandle.trim();
-        while (handle.startsWith("@")) {
-            handle = handle.substring(1).trim();
-        }
-        if (handle.isEmpty()) return;
-        openUrl(context, "https://twitter.com/" + Uri.encode(handle));
-    }
-
-    static void openComposer(Context context) {
-        if (context == null) return;
-        String selfPkg = context.getPackageName();
-        Intent intent = new Intent(Intent.ACTION_SEND);
-        intent.setType("text/plain");
-        intent.putExtra(Intent.EXTRA_TEXT, "");
-        if (!(context instanceof android.app.Activity)) {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        }
-        intent.setComponent(new ComponentName(selfPkg, COMPOSER_ACTIVITY));
-        try {
-            if (intent.resolveActivity(context.getPackageManager()) != null) {
-                context.startActivity(intent);
-                return;
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "open ComposerActivity failed, falling back to MainActivity", t);
-        }
-        try {
-            intent.setComponent(new ComponentName(selfPkg, MAIN_ACTIVITY));
-            context.startActivity(intent);
-        } catch (Throwable t) {
-            Log.w(TAG, "open composer failed", t);
-        }
     }
 
     static void openMedia(Context context, TweetModel model, int index) {

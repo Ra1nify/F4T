@@ -1384,7 +1384,6 @@ final class TweetCardView extends LinearLayout {
             ((HarpyActivity) ctx).onOpenTweetSearch(query);
             return;
         }
-        NavIntents.openUrl(ctx, "https://x.com/search?q=" + android.net.Uri.encode(query));
     }
 
     /**
@@ -1609,7 +1608,9 @@ final class TweetCardView extends LinearLayout {
                                 && HarpyBackend.isReady()
                                 && HarpyBackend.get().tweets() != null;
                         if (!canVote) {
-                            NavIntents.openTweet(getContext(), boundModel);
+                            HarpyToast.show(getContext(), theme,
+                                    HarpyI18n.t("tweet.poll_unavailable", "poll unavailable"),
+                                    false);
                             return;
                         }
                         submitPollVote(container, boundModel, boundTweetId, poll, choiceIndex);

@@ -367,6 +367,8 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val articlePublishDesc = findUniqueQueryClass("ArticleEntityPublish", adapterTypes)
     val articleUnpublishDesc = findUniqueQueryClass("ArticleEntityUnpublish", adapterTypes)
     val articleDeleteDesc = findUniqueQueryClass("ArticleEntityDelete", adapterTypes)
+    val twoFactorAuthSettingsDesc = findUniqueQueryClass("TwoFactorAuthSettingsQuery", adapterTypes)
+    val getPasskeysDesc = findUniqueQueryClass("GetPasskeysQuery", adapterTypes)
 
     val packedSpec = listOf(
         "conversation=${descriptorToClassName(conversationDesc)}",
@@ -522,6 +524,8 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "groupInviteDetails=${descriptorToClassName(groupInviteDetailsDesc)}",
         "requestToJoinGroup=${descriptorToClassName(requestToJoinGroupDesc)}",
         "redeemXChatInviteLink=${descriptorToClassName(redeemXChatInviteLinkDesc)}",
+        "twoFactorAuthSettings=${descriptorToClassName(twoFactorAuthSettingsDesc)}",
+        "getPasskeys=${descriptorToClassName(getPasskeysDesc)}",
     ).joinToString("|")
 
     val specKeys = packedSpec.split('|').map { it.substringBefore('=') }
@@ -573,6 +577,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "notificationDetail", "pinnableTimelines", "pinnedTimelines", "updatePinnedTimelines",
         "bookmarkCollectionTweetDelete", "sendUrtFeedback", "dangerousLinkDomains",
         "groupInviteDetails", "requestToJoinGroup", "redeemXChatInviteLink",
+        "twoFactorAuthSettings", "getPasskeys",
     )
     if (specKeys.size != specKeys.toSet().size || specKeys.toSet() != expectedKeys.toSet()) {
         throw PatchException(

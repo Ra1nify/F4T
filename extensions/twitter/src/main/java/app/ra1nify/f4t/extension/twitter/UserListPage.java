@@ -73,6 +73,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
     private final List<UserModel> users = new ArrayList<>();
     private boolean loading = true;
     private boolean loadError;
+    private String lastErrorDetail = "";
     private boolean destroyed;
     private boolean loadingMore;
     private String nextCursor = "";
@@ -751,7 +752,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                     }
 
                     @Override
-                    public void onError(BackendTypes.Error err) {
+                    public void onError(final BackendTypes.Error err) {
                         if (destroyed) return;
                         activity.runOnUiThread(new Runnable() {
                             @Override
@@ -759,6 +760,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                                 if (destroyed) return;
                                 loading = false;
                                 loadError = true;
+                                lastErrorDetail = ErrorRetryView.formatError("UserListPage", err);
                                 setUsers(new ArrayList<UserModel>());
                             }
                         });
@@ -795,7 +797,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                                 }
 
                                 @Override
-                                public void onError(BackendTypes.Error err) {
+                                public void onError(final BackendTypes.Error err) {
                                     if (destroyed) return;
                                     activity.runOnUiThread(new Runnable() {
                                         @Override
@@ -803,6 +805,8 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                                             if (destroyed) return;
                                             loading = false;
                                             loadError = true;
+                                            lastErrorDetail = ErrorRetryView.formatError(
+                                                    "UserListPage", err);
                                             nextCursor = "";
                                             setUsers(new ArrayList<UserModel>());
                                         }
@@ -1023,7 +1027,8 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                 stateContainer.addView(Shimmer.userPlaceholder(activity, theme), params);
             }
         } else if (loadError) {
-            ErrorRetryView retry = new ErrorRetryView(activity, theme, null, new Runnable() {
+            ErrorRetryView retry = new ErrorRetryView(activity, theme, null,
+                    lastErrorDetail, new Runnable() {
                 @Override
                 public void run() {
                     if (relationMode) {
@@ -1057,32 +1062,6 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
         LinearLayout.LayoutParams emptyParams = new LinearLayout.LayoutParams(-1, -2);
         emptyParams.topMargin = dp(32);
         stateContainer.addView(emptyView, emptyParams);
-
-        if (hostUrl == null || hostUrl.isEmpty()) {
-            return;
-        }
-
-        TextView openButton = new TextView(activity);
-        openButton.setText(HarpyI18n.t("common.open_in_x", "open in X"));
-        openButton.setTextSize(14);
-        openButton.setTypeface(Fonts.comfortaa(activity, false));
-        openButton.setGravity(Gravity.CENTER);
-        openButton.setPadding(dp(18), dp(10), dp(18), dp(10));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(theme.accent);
-        bg.setCornerRadius(dp(16));
-        openButton.setBackground(bg);
-        openButton.setTextColor(theme.onPrimary);
-        LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(-2, -2);
-        buttonParams.topMargin = dp(16);
-        buttonParams.gravity = Gravity.CENTER_HORIZONTAL;
-        openButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                NavIntents.openUrl(activity, hostUrl);
-            }
-        });
-        stateContainer.addView(openButton, buttonParams);
     }
 
     @Override

@@ -486,7 +486,7 @@ final class ComposeLocationSheet {
                                 ? error.message
                                 : HarpyI18n.t("compose.location_failed",
                                         "could not search locations");
-                        showError(msg);
+                        showError(msg, ErrorRetryView.formatError("LocationSearch", error));
                     }
                 });
             }
@@ -494,7 +494,14 @@ final class ComposeLocationSheet {
     }
 
     private void showError(String message) {
-        if (errorView != null) errorView.setMessage(message);
+        showError(message, "");
+    }
+
+    private void showError(String message, String detail) {
+        if (errorView != null) {
+            errorView.setMessage(message);
+            errorView.setDetail(detail);
+        }
         showState(3);
     }
 
