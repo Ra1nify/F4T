@@ -310,6 +310,12 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val removeConversationTtlDesc = findUniqueQueryClass("RemoveConversationTTLMutation", adapterTypes)
     val createXChatInviteLinkDesc = findUniqueQueryClass("CreateXChatInviteLinkMutation", adapterTypes)
     val disableGroupInviteDesc = findUniqueQueryClass("DisableGroupInviteMutation", adapterTypes)
+    val getXChatNumberDesc = findUniqueQueryClass("GetXChatNumberQuery", adapterTypes)
+    val updateXChatNumberDesc = findUniqueQueryClass("UpdateXChatNumberPermissionsMutation", adapterTypes)
+    val rotateXChatNumberDesc = findUniqueQueryClass("RotateXChatNumberMutation", adapterTypes)
+    val emailNotifSettingsDesc = findUniqueQueryClass("EmailNotificationSettingsQuery", adapterTypes)
+    val updateEmailNotifSettingsDesc = findUniqueQueryClass("UpdateEmailNotificationSettingsMutation", adapterTypes)
+    val updateForYouRecsDesc = findUniqueQueryClass("UpdateUserPreferencesForYouRecommendations", adapterTypes)
     val deleteMessageDesc = findUniqueQueryClass("DeleteMessageMutation", adapterTypes)
     val deleteConversationDesc = findUniqueQueryClass("ConversationDeleteMutation", adapterTypes)
     val removeFromGroupDesc = findUniqueQueryClass("RemoveFromGroupMutation", adapterTypes)
@@ -337,8 +343,21 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val deleteBookmarkCollectionDesc = findUniqueQueryClass("DeleteBookmarkCollectionMutation", adapterTypes)
     val addToBookmarkCollectionDesc = findUniqueQueryClass("TweetAddToBookmarkCollectionMutation", adapterTypes)
     val bookmarkCollectionTimelineDesc = findUniqueQueryClass("BookmarkCollectionTimelineQuery", adapterTypes)
+    val sportsHubBySportDesc = findUniqueQueryClass("SportsHubBySportQuery", adapterTypes)
+    val dislikePostDesc = findUniqueQueryClass("DislikePost", adapterTypes)
+    val undoDislikePostDesc = findUniqueQueryClass("UndoDislikePost", adapterTypes)
+    val userProfileLiveDesc = findUniqueQueryClass("UserProfileLiveTimelineQuery", adapterTypes)
+    val unsyncedDraftsDesc = findUniqueQueryClass("GetUnsyncedDraftPosts", adapterTypes)
+    val notificationDetailDesc = findUniqueQueryClass("NotificationDetailTimelineQuery", adapterTypes)
+    val pinnableTimelinesDesc = findUniqueQueryClass("PinnableTimelinesQuery", adapterTypes)
+    val pinnedTimelinesDesc = findUniqueQueryClass("PinnedTimelinesQuery", adapterTypes)
+    val updatePinnedTimelinesDesc = findUniqueQueryClass("UpdatePinnedTimelines", adapterTypes)
     val bookmarkCollectionTweetDeleteDesc = findUniqueQueryClass("BookmarkCollectionTweetDelete", adapterTypes)
     val sendUrtFeedbackDesc = findUniqueQueryClass("SendUrtFeedback", adapterTypes)
+    val dangerousLinkDomainsDesc = findUniqueQueryClass("GetDangerousLinkDomainsQuery", adapterTypes)
+    val groupInviteDetailsDesc = findUniqueQueryClass("GroupInviteDetailsQuery", adapterTypes)
+    val requestToJoinGroupDesc = findUniqueQueryClass("RequestToJoinGroupMutation", adapterTypes)
+    val redeemXChatInviteLinkDesc = findUniqueQueryClass("RedeemXChatInviteLinkMutation", adapterTypes)
     val articleEntitiesSliceDesc = findUniqueQueryClass("ArticleEntitiesSlice", adapterTypes)
     val articleCreateDraftDesc = findUniqueQueryClass("ArticleEntityCreateDraft", adapterTypes)
     val articleByIdDesc = findUniqueQueryClass("ArticleEntityResultByRestId", adapterTypes)
@@ -446,6 +465,12 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "removeConversationTtl=${descriptorToClassName(removeConversationTtlDesc)}",
         "createXChatInviteLink=${descriptorToClassName(createXChatInviteLinkDesc)}",
         "disableGroupInvite=${descriptorToClassName(disableGroupInviteDesc)}",
+        "getXChatNumber=${descriptorToClassName(getXChatNumberDesc)}",
+        "updateXChatNumber=${descriptorToClassName(updateXChatNumberDesc)}",
+        "rotateXChatNumber=${descriptorToClassName(rotateXChatNumberDesc)}",
+        "emailNotifSettings=${descriptorToClassName(emailNotifSettingsDesc)}",
+        "updateEmailNotifSettings=${descriptorToClassName(updateEmailNotifSettingsDesc)}",
+        "updateForYouRecs=${descriptorToClassName(updateForYouRecsDesc)}",
         "deleteMessage=${descriptorToClassName(deleteMessageDesc)}",
         "deleteConversation=${descriptorToClassName(deleteConversationDesc)}",
         "removeFromGroup=${descriptorToClassName(removeFromGroupDesc)}",
@@ -482,8 +507,21 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "deleteBookmarkCollection=${descriptorToClassName(deleteBookmarkCollectionDesc)}",
         "addToBookmarkCollection=${descriptorToClassName(addToBookmarkCollectionDesc)}",
         "bookmarkCollectionTimeline=${descriptorToClassName(bookmarkCollectionTimelineDesc)}",
+        "sportsHubBySport=${descriptorToClassName(sportsHubBySportDesc)}",
+        "dislikePost=${descriptorToClassName(dislikePostDesc)}",
+        "undoDislikePost=${descriptorToClassName(undoDislikePostDesc)}",
+        "userProfileLive=${descriptorToClassName(userProfileLiveDesc)}",
+        "unsyncedDrafts=${descriptorToClassName(unsyncedDraftsDesc)}",
+        "notificationDetail=${descriptorToClassName(notificationDetailDesc)}",
+        "pinnableTimelines=${descriptorToClassName(pinnableTimelinesDesc)}",
+        "pinnedTimelines=${descriptorToClassName(pinnedTimelinesDesc)}",
+        "updatePinnedTimelines=${descriptorToClassName(updatePinnedTimelinesDesc)}",
         "bookmarkCollectionTweetDelete=${descriptorToClassName(bookmarkCollectionTweetDeleteDesc)}",
         "sendUrtFeedback=${descriptorToClassName(sendUrtFeedbackDesc)}",
+        "dangerousLinkDomains=${descriptorToClassName(dangerousLinkDomainsDesc)}",
+        "groupInviteDetails=${descriptorToClassName(groupInviteDetailsDesc)}",
+        "requestToJoinGroup=${descriptorToClassName(requestToJoinGroupDesc)}",
+        "redeemXChatInviteLink=${descriptorToClassName(redeemXChatInviteLinkDesc)}",
     ).joinToString("|")
 
     val specKeys = packedSpec.split('|').map { it.substringBefore('=') }
@@ -517,6 +555,8 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "getMessageReadTimestamps", "muteConversation", "unmuteConversation",
         "getChatThemes", "setChatTheme", "updateConversationTtl", "removeConversationTtl",
         "createXChatInviteLink", "disableGroupInvite",
+        "getXChatNumber", "updateXChatNumber", "rotateXChatNumber",
+        "emailNotifSettings", "updateEmailNotifSettings", "updateForYouRecs",
         "deleteMessage", "deleteConversation", "removeFromGroup", "resetPasscode",
         "articleEntitiesSlice", "articleCreateDraft", "articleById",
         "articleUpdateTitle", "articleUpdateContent", "articleUpdateCover",
@@ -528,7 +568,11 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "aiTrendById", "topicPage", "profileAnalytics",
         "bookmarkCollections", "createBookmarkCollection", "updateBookmarkCollection",
         "deleteBookmarkCollection", "addToBookmarkCollection", "bookmarkCollectionTimeline",
-        "bookmarkCollectionTweetDelete", "sendUrtFeedback",
+        "sportsHubBySport",
+        "dislikePost", "undoDislikePost", "userProfileLive", "unsyncedDrafts",
+        "notificationDetail", "pinnableTimelines", "pinnedTimelines", "updatePinnedTimelines",
+        "bookmarkCollectionTweetDelete", "sendUrtFeedback", "dangerousLinkDomains",
+        "groupInviteDetails", "requestToJoinGroup", "redeemXChatInviteLink",
     )
     if (specKeys.size != specKeys.toSet().size || specKeys.toSet() != expectedKeys.toSet()) {
         throw PatchException(
@@ -702,7 +746,7 @@ private fun installXChatHooks(): String {
         classDef.type.startsWith("Lcom/x/dms/") &&
             classDef.methods.any { it.hasStrings("NoJuiceboxTokens on latest v") }
     }
-    // Keep syncKindEnumDesc patch-time only for resolving safetyNumberHandlerDesc.
+    // Reused both for resolving safetyNumberHandlerDesc and exported as userMetadataSyncType.
     val syncKindEnumDesc = findUniqueTypeClass("xchatSyncKindEnum") { classDef ->
         classDef.type.startsWith("Lcom/x/dms/job/") &&
             classDef.fields.any { it.name == "VerifiedUsers" } &&
@@ -866,6 +910,155 @@ private fun installXChatHooks(): String {
         classDef.type.startsWith("Lcom/x/dm/api/model/") &&
             classDef.methods.any { it.hasStrings("Custom(pin=") }
     }
+    val userMetadataSyncJobDesc = findUniqueTypeClass("xchatUserMetadataSyncJob") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/job/") &&
+            classDef.methods.any { it.hasStrings("xchat_partial_user_metadata_writes_enabled") }
+    }
+    val nicknameHandlerDesc = findUniqueTypeClass("xchatNicknameHandler") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/handler/") &&
+            classDef.fields.any { it.type == userMetadataSyncJobDesc } &&
+            classDef.methods.any { m ->
+                m.parameterTypes.size == 4 &&
+                    m.parameterTypes[1] == "Ljava/lang/String;" &&
+                    m.parameterTypes[2] == "Ljava/lang/String;" &&
+                    isContinuationType(m.parameterTypes[3])
+            }
+    }
+    val pinConvHandlerDesc = findUniqueTypeClass("xchatPinConvHandler") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/handler/") &&
+            classDef.type != safetyNumberHandlerDesc &&
+            classDef.type != nicknameHandlerDesc &&
+            classDef.fields.any { it.type == userMetadataSyncJobDesc } &&
+            classDef.fields.count { !AccessFlags.STATIC.isSet(it.accessFlags) } == 3
+    }
+    val editMessageLambdaDesc = findUniqueTypeClass("xchatEditMessageLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/handler/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { method ->
+                method.implementation?.instructions?.any { insn ->
+                    insn is ReferenceInstruction &&
+                        (insn.reference as? MethodReference)?.let { ref ->
+                            ref.definingClass == "Lcom/x/dmv2/thriftjava/MessageEdit;" &&
+                                ref.name == "<init>"
+                        } == true
+                } == true
+            }
+    }
+    val editMessageLambdaClass = mutableClassDefByOrNull(editMessageLambdaDesc)
+        ?: throw PatchException("EditMessageLambda $editMessageLambdaDesc vanished during scan")
+    val editMessageCtor = editMessageLambdaClass.methods.singleOrNull { method ->
+        method.name == "<init>" &&
+            method.parameterTypes.size == 5 &&
+            method.parameterTypes[0] == "Ljava/lang/String;" &&
+            method.parameterTypes[1].startsWith("Lcom/x/dms/handler/") &&
+            method.parameterTypes[2] == seqIdDesc &&
+            method.parameterTypes[3].startsWith("Lcom/x/models/dm/") &&
+            isContinuationType(method.parameterTypes[4])
+    } ?: throw PatchException("expected 5-arg ctor on $editMessageLambdaDesc")
+    val messageEditHandlerDesc = editMessageCtor.parameterTypes[1].toString()
+
+    val createGroupLambdaDesc = findUniqueTypeClass("xchatCreateGroupLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("create_group_mutation") }
+    }
+    val createGroupLambdaClass = mutableClassDefByOrNull(createGroupLambdaDesc)
+        ?: throw PatchException("CreateGroupLambda $createGroupLambdaDesc vanished during scan")
+    val createGroupCtor = createGroupLambdaClass.methods.singleOrNull { method ->
+        method.name == "<init>" &&
+            method.parameterTypes.size == 11 &&
+            method.parameterTypes[2] == "Ljava/lang/String;" &&
+            method.parameterTypes[3].startsWith("Lcom/x/dm/api/") &&
+            method.parameterTypes[4].startsWith("Lcom/x/dms/") &&
+            isContinuationType(method.parameterTypes[10])
+    } ?: throw PatchException("expected 11-arg ctor on $createGroupLambdaDesc")
+    val groupTypeEnumDesc = createGroupCtor.parameterTypes[3].toString()
+    val groupManagerDesc = createGroupCtor.parameterTypes[4].toString()
+
+    val addMembersLambdaDesc = findUniqueTypeClass("xchatAddMembersLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("add_group_members_called") }
+    }
+    val addMembersLambdaClass = mutableClassDefByOrNull(addMembersLambdaDesc)
+        ?: throw PatchException("AddMembersLambda $addMembersLambdaDesc vanished during scan")
+    val addMembersCtor = addMembersLambdaClass.methods.singleOrNull { method ->
+        method.name == "<init>" &&
+            method.parameterTypes.size == 5 &&
+            method.parameterTypes[0] == groupManagerDesc &&
+            method.parameterTypes[1].startsWith("Lcom/x/dm/api/") &&
+            method.parameterTypes[2].startsWith("Lcom/x/models/dm/") &&
+            method.parameterTypes[3] == "Ljava/util/Set;" &&
+            isContinuationType(method.parameterTypes[4])
+    } ?: throw PatchException("expected 5-arg ctor on $addMembersLambdaDesc")
+    val addMembersReasonEnumDesc = addMembersCtor.parameterTypes[1].toString()
+
+    val removeMembersLambdaDesc = findUniqueTypeClass("xchatRemoveMembersLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("remove_from_group_failed") }
+    }
+    val groupTitleChangeDesc = findUniqueTypeClass("xchatGroupTitleChange") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            classDef.methods.any { it.hasStrings("NewTitle(title=") }
+    }
+    val groupDescChangeDesc = findUniqueTypeClass("xchatGroupDescChange") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            classDef.methods.any { it.hasStrings("NewDescription(description=") }
+    }
+    val groupTitleIfaceDesc = mutableClassDefByOrNull(groupTitleChangeDesc)?.interfaces?.singleOrNull()
+        ?: throw PatchException("expected single interface on $groupTitleChangeDesc")
+    val groupDescIfaceDesc = mutableClassDefByOrNull(groupDescChangeDesc)?.interfaces?.singleOrNull()
+        ?: throw PatchException("expected single interface on $groupDescChangeDesc")
+    val groupTitleRemovedDesc = findUniqueTypeClass("xchatGroupTitleRemoved") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            groupTitleIfaceDesc in classDef.interfaces &&
+            classDef.methods.any { it.hasStrings("Removed") }
+    }
+    val groupDescRemovedDesc = findUniqueTypeClass("xchatGroupDescRemoved") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            groupDescIfaceDesc in classDef.interfaces &&
+            classDef.methods.any { it.hasStrings("Removed") }
+    }
+    val convIdDesc = addMembersCtor.parameterTypes[2].toString()
+    val contentUriSourceDesc = findUniqueTypeClass("xchatContentUriSource") { classDef ->
+        classDef.type.startsWith("Lcom/x/network/") &&
+            classDef.methods.any { it.hasStrings("XWS-AndroidKmpSourceWrapper") }
+    }
+    val groupAvatarChangeDesc = findUniqueTypeClass("xchatGroupAvatarChange") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            classDef.methods.any { it.name == "toString" && it.hasStrings("NewAvatar(source=") }
+    }
+    val groupAvatarIfaceDesc = mutableClassDefByOrNull(groupAvatarChangeDesc)?.interfaces?.singleOrNull()
+        ?: throw PatchException("expected single interface on $groupAvatarChangeDesc")
+    val groupAvatarRemovedDesc = findUniqueTypeClass("xchatGroupAvatarRemoved") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            groupAvatarIfaceDesc in classDef.interfaces &&
+            classDef.methods.any { it.name == "toString" && it.hasStrings("Removed") }
+    }
+    val groupAdminSettingsLambdaDesc = findUniqueTypeClass("xchatGroupAdminSettingsLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.interfaces.contains("Lkotlin/jvm/functions/Function2;") &&
+            classDef.methods.any { method ->
+                method.name == "<init>" &&
+                    method.parameterTypes.size == 9 &&
+                    method.parameterTypes[0] == groupManagerDesc &&
+                    method.parameterTypes[1] == convIdDesc &&
+                    method.parameterTypes[2] == "Z" &&
+                    method.parameterTypes[3] == "Z" &&
+                    method.parameterTypes[4] == "Z" &&
+                    method.parameterTypes[5] == "Z" &&
+                    method.parameterTypes[6] == "Z" &&
+                    method.parameterTypes[7] == "Z" &&
+                    isContinuationType(method.parameterTypes[8])
+            }
+    }
+    val groupAdminRoleLambdaDesc = findUniqueTypeClass("xchatGroupAdminRoleLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("add_as_admin_failed") }
+    }
 
     val spec = listOf(
         "sendHandler=${descriptorToClassName(sendHandlerDesc)}",
@@ -903,6 +1096,27 @@ private fun installXChatHooks(): String {
         "seqIdClass=${descriptorToClassName(seqIdDesc)}",
         "replyMessageItem=${descriptorToClassName(replyMessageItemDesc)}",
         "passcodeCustomType=${descriptorToClassName(passcodeCustomTypeDesc)}",
+        "userMetadataSyncJob=${descriptorToClassName(userMetadataSyncJobDesc)}",
+        "userMetadataSyncType=${descriptorToClassName(syncKindEnumDesc)}",
+        "nicknameHandler=${descriptorToClassName(nicknameHandlerDesc)}",
+        "pinConvHandler=${descriptorToClassName(pinConvHandlerDesc)}",
+        "editMessageLambda=${descriptorToClassName(editMessageLambdaDesc)}",
+        "messageEditHandler=${descriptorToClassName(messageEditHandlerDesc)}",
+        "createGroupLambda=${descriptorToClassName(createGroupLambdaDesc)}",
+        "groupManager=${descriptorToClassName(groupManagerDesc)}",
+        "groupTypeEnum=${descriptorToClassName(groupTypeEnumDesc)}",
+        "addMembersLambda=${descriptorToClassName(addMembersLambdaDesc)}",
+        "addMembersReasonEnum=${descriptorToClassName(addMembersReasonEnumDesc)}",
+        "removeMembersLambda=${descriptorToClassName(removeMembersLambdaDesc)}",
+        "groupTitleChange=${descriptorToClassName(groupTitleChangeDesc)}",
+        "groupDescChange=${descriptorToClassName(groupDescChangeDesc)}",
+        "groupTitleRemoved=${descriptorToClassName(groupTitleRemovedDesc)}",
+        "groupDescRemoved=${descriptorToClassName(groupDescRemovedDesc)}",
+        "contentUriSource=${descriptorToClassName(contentUriSourceDesc)}",
+        "groupAvatarChange=${descriptorToClassName(groupAvatarChangeDesc)}",
+        "groupAvatarRemoved=${descriptorToClassName(groupAvatarRemovedDesc)}",
+        "groupAdminSettingsLambda=${descriptorToClassName(groupAdminSettingsLambdaDesc)}",
+        "groupAdminRoleLambda=${descriptorToClassName(groupAdminRoleLambdaDesc)}",
     ).joinToString("|")
     println("[twitter] XChat types resolved (${spec.split('|').size} entries)")
     return spec
@@ -1296,6 +1510,87 @@ private fun installManifestIdentity(): String {
         }
         println("[twitter] manifest: removed ${iconAliases.size} $APPICON_ALIAS_PREFIX* alias(es)")
 
+        // Snapshot SEND/SEND_MULTIPLE share aliases before adding HarpyActivity,
+        // then re-emit them after HarpyActivity so PackageParser resolves targetActivity.
+        data class ShareFilterSnap(
+            val label: String?,
+            val actions: List<String>,
+            val categories: List<String>,
+            val dataAttrs: List<Map<String, String>>,
+        )
+        data class ShareMetaSnap(
+            val name: String?,
+            val value: String?,
+            val resource: String?,
+        )
+        data class ShareAliasSnap(
+            val attrs: Map<String, String>,
+            val filters: List<ShareFilterSnap>,
+            val metas: List<ShareMetaSnap>,
+        )
+        val shareAliasNodes = application.elements("activity-alias").filter { alias ->
+            alias.attribute("android:targetActivity") == MAIN_ACTIVITY_NAME &&
+                alias.elements("intent-filter").any { filter ->
+                    filter.elements("action").any { act ->
+                        val name = act.attribute("android:name")
+                        name == "android.intent.action.SEND" ||
+                            name == "android.intent.action.SEND_MULTIPLE"
+                    }
+                }
+        }.toList()
+        if (shareAliasNodes.isEmpty()) {
+            throw PatchException(
+                "found 0 SEND/SEND_MULTIPLE activity-alias targeting $MAIN_ACTIVITY_NAME in $MANIFEST"
+            )
+        }
+        val shareAliasSnaps = shareAliasNodes.map { alias ->
+            val attrs = linkedMapOf<String, String>()
+            for (attrName in listOf(
+                "android:name",
+                "android:label",
+                "android:enabled",
+                "android:exported",
+                "android:icon",
+                "android:roundIcon",
+            )) {
+                val value = alias.attribute(attrName)
+                if (value != null) attrs[attrName] = value
+            }
+            val filters = alias.elements("intent-filter").map { filter ->
+                val dataAttrs = filter.elements("data").map { dataNode ->
+                    val dm = linkedMapOf<String, String>()
+                    for (da in listOf(
+                        "android:mimeType",
+                        "android:scheme",
+                        "android:host",
+                        "android:path",
+                        "android:pathPattern",
+                    )) {
+                        val v = dataNode.attribute(da)
+                        if (v != null) dm[da] = v
+                    }
+                    dm
+                }.toList()
+                ShareFilterSnap(
+                    label = filter.attribute("android:label"),
+                    actions = filter.elements("action").mapNotNull { it.attribute("android:name") }.toList(),
+                    categories = filter.elements("category").mapNotNull { it.attribute("android:name") }.toList(),
+                    dataAttrs = dataAttrs,
+                )
+            }.toList()
+            val metas = alias.elements("meta-data").map { meta ->
+                ShareMetaSnap(
+                    name = meta.attribute("android:name"),
+                    value = meta.attribute("android:value"),
+                    resource = meta.attribute("android:resource"),
+                )
+            }.toList()
+            ShareAliasSnap(attrs = attrs, filters = filters, metas = metas)
+        }
+        for (alias in shareAliasNodes) {
+            alias.remove()
+        }
+
         if (application.elements("activity").any { it.attribute("android:name") == HARPY_ACTIVITY }) {
             throw PatchException("$MANIFEST already declares $HARPY_ACTIVITY")
         }
@@ -1351,6 +1646,41 @@ private fun installManifestIdentity(): String {
         }
         println("[twitter] manifest: added first-class launcher activity $HARPY_ACTIVITY")
 
+        for (snap in shareAliasSnaps) {
+            application.appendChild("activity-alias") {
+                for ((k, v) in snap.attrs) {
+                    setAttribute(k, v)
+                }
+                setAttribute("android:targetActivity", HARPY_ACTIVITY)
+                for (filter in snap.filters) {
+                    appendChild("intent-filter") {
+                        if (filter.label != null) setAttribute("android:label", filter.label)
+                        for (act in filter.actions) {
+                            appendChild("action") { setAttribute("android:name", act) }
+                        }
+                        for (cat in filter.categories) {
+                            appendChild("category") { setAttribute("android:name", cat) }
+                        }
+                        for (dm in filter.dataAttrs) {
+                            appendChild("data") {
+                                for ((dk, dv) in dm) {
+                                    setAttribute(dk, dv)
+                                }
+                            }
+                        }
+                    }
+                }
+                for (meta in snap.metas) {
+                    appendChild("meta-data") {
+                        if (meta.name != null) setAttribute("android:name", meta.name)
+                        if (meta.value != null) setAttribute("android:value", meta.value)
+                        if (meta.resource != null) setAttribute("android:resource", meta.resource)
+                    }
+                }
+            }
+        }
+        println("[twitter] manifest: repointed ${shareAliasSnaps.size} share activity-alias(es) to $HARPY_ACTIVITY")
+
         if (application.elements("activity").none {
                 it.attribute("android:name") == MEDIA_VIEWER_ACTIVITY
             }
@@ -1359,6 +1689,8 @@ private fun installManifestIdentity(): String {
                 setAttribute("android:name", MEDIA_VIEWER_ACTIVITY)
                 setAttribute("android:exported", "false")
                 setAttribute("android:theme", "@android:style/Theme.Material.NoActionBar")
+                setAttribute("android:supportsPictureInPicture", "true")
+                setAttribute("android:resizeableActivity", "true")
                 setAttribute(
                     "android:configChanges",
                     "orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode",

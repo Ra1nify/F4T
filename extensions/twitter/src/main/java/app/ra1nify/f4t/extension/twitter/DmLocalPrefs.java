@@ -26,6 +26,7 @@ final class DmLocalPrefs {
     private static final String KEY_EDITED_MSG_PREFIX = "edited_msg_";
     private static final String KEY_CHAT_THEME_PREFIX = "chat_theme_";
     private static final String KEY_VANISH_PREFIX = "vanish_sec_";
+    private static final String KEY_ADMIN_PERM_PREFIX = "admin_perm_";
 
     /** 6 curated Harpy accent presets for per-conversation outgoing bubbles. */
     static final int[] THEME_COLORS = new int[] {
@@ -236,6 +237,12 @@ final class DmLocalPrefs {
                 text != null ? text : "").apply();
     }
 
+    static void clearEditedText(Context ctx, String convId, String msgId) {
+        if (ctx == null || !validId(convId) || !validId(msgId)) return;
+        prefs(ctx).edit().remove(scopedKey(ctx, KEY_EDITED_MSG_PREFIX + convId + "_" + msgId))
+                .apply();
+    }
+
     // ---- Chat theme & vanishing mode ----
 
     static int getChatThemeIndex(Context ctx, String convId) {
@@ -273,6 +280,17 @@ final class DmLocalPrefs {
         if (seconds < 3600) return (seconds / 60) + "m";
         if (seconds < 86400) return (seconds / 3600) + "h";
         return (seconds / 86400) + "d";
+    }
+
+    static int getAdminPermMask(Context ctx, String convId) {
+        if (ctx == null || !validId(convId)) return 0;
+        return prefs(ctx).getInt(scopedKey(ctx, KEY_ADMIN_PERM_PREFIX + convId), 0);
+    }
+
+    static void setAdminPermMask(Context ctx, String convId, int mask) {
+        if (ctx == null || !validId(convId)) return;
+        prefs(ctx).edit()
+                .putInt(scopedKey(ctx, KEY_ADMIN_PERM_PREFIX + convId), mask & 0x3F).apply();
     }
 
     // ---- Local data accounting (Offline Center) ----

@@ -71,11 +71,12 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
     private static final int TAB_REPLIES = 4;
     private static final int TAB_REPOSTS = 5;
     private static final int TAB_VIDEOS = 6;
+    private static final int TAB_LIVE = 7;
     private static final int TAB_HIGHLIGHTS = 8;
     private static final int TAB_ARTICLES = 9;
     private static final int TAB_SLOT_COUNT = 10;
     private static final int[] EXTRA_TABS = {
-            TAB_REPLIES, TAB_REPOSTS, TAB_HIGHLIGHTS, TAB_ARTICLES, TAB_PHOTOS, TAB_VIDEOS
+            TAB_REPLIES, TAB_REPOSTS, TAB_HIGHLIGHTS, TAB_ARTICLES, TAB_PHOTOS, TAB_VIDEOS, TAB_LIVE
     };
 
     private final Activity activity;
@@ -320,6 +321,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         tabs.add(TAB_MEDIA);
         tabs.add(TAB_PHOTOS);
         tabs.add(TAB_VIDEOS);
+        tabs.add(TAB_LIVE);
         tabs.add(TAB_HIGHLIGHTS);
         tabs.add(TAB_ARTICLES);
         if (isSelfProfile) tabs.add(TAB_MENTIONS);
@@ -473,6 +475,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                                     public void run() {
                                         translatingBio = false;
                                         if (destroyed) return;
+                                        if (result != null && result.handledExternally) return;
                                         if (result != null && !result.text.isEmpty()) {
                                             translatedBio = result.text;
                                             if (descView != null) {
@@ -510,6 +513,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                                     public void run() {
                                         translatingBio = false;
                                         if (destroyed) return;
+                                        if (result != null && result.handledExternally) return;
                                         if (result != null && !result.text.isEmpty()) {
                                             translatedBio = result.text;
                                             if (descView != null) {
@@ -582,7 +586,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         countsParams.topMargin = dp(12);
         column.addView(countsRow, countsParams);
 
-        if (!isSelfProfile && !str(seed.authorHandle).isEmpty()) {
+        if (!str(seed.authorHandle).isEmpty()) {
             LinearLayout mutualRow = new LinearLayout(activity);
             mutualRow.setOrientation(LinearLayout.HORIZONTAL);
             mutualRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -2111,6 +2115,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         if (tabId == TAB_MEDIA) return HarpyI18n.t("profile.tab_media", "media");
         if (tabId == TAB_PHOTOS) return HarpyI18n.t("profile.tab_photos", "photos");
         if (tabId == TAB_VIDEOS) return HarpyI18n.t("profile.tab_videos", "videos");
+        if (tabId == TAB_LIVE) return HarpyI18n.t("profile.tab_live", "live");
         if (tabId == TAB_MENTIONS) return HarpyI18n.t("profile.tab_mentions", "mentions");
         if (tabId == TAB_REPLIES) return HarpyI18n.t("profile.tab_replies", "replies");
         if (tabId == TAB_REPOSTS) return HarpyI18n.t("profile.tab_reposts", "reposts");
@@ -2123,6 +2128,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         if (tabId == TAB_MEDIA) return HarpyIcons.Icon.PHOTO;
         if (tabId == TAB_PHOTOS) return HarpyIcons.Icon.PHOTO;
         if (tabId == TAB_VIDEOS) return HarpyIcons.Icon.VIDEO;
+        if (tabId == TAB_LIVE) return HarpyIcons.Icon.PLAY_CIRCLE;
         if (tabId == TAB_MENTIONS) return HarpyIcons.Icon.REPLY_ALL;
         if (tabId == TAB_REPLIES) return HarpyIcons.Icon.REPLY;
         if (tabId == TAB_REPOSTS) return HarpyIcons.Icon.REPEAT;
@@ -2247,6 +2253,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -2494,6 +2501,8 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                 return BackendServices.TimelineKind.USER_PHOTOS;
             case TAB_VIDEOS:
                 return BackendServices.TimelineKind.USER_VIDEOS;
+            case TAB_LIVE:
+                return BackendServices.TimelineKind.USER_LIVE;
             default:
                 return null;
         }
@@ -2515,6 +2524,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
         if (tabId == TAB_ARTICLES) return HarpyI18n.t("profile.no_articles", "no articles found");
         if (tabId == TAB_PHOTOS) return HarpyI18n.t("profile.no_photos", "no photos found");
         if (tabId == TAB_VIDEOS) return HarpyI18n.t("profile.no_videos", "no videos found");
+        if (tabId == TAB_LIVE) return HarpyI18n.t("profile.no_live", "no live broadcasts found");
         return HarpyI18n.t("profile.no_tweets", "no tweets found");
     }
 
@@ -3626,6 +3636,12 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
     }
 
     @Override
+    public String routeKey() {
+        String h = seed != null ? str(seed.authorHandle) : "";
+        return h.isEmpty() ? "" : "profile:" + h.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    @Override
     public boolean onBackPressed() {
         if (removeOverlayByTag("f4t_profile_menu")) return true;
         if (removeOverlayByTag("f4t_profile_filter")) return true;
@@ -3711,6 +3727,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;
@@ -3735,6 +3752,7 @@ final class UserProfilePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

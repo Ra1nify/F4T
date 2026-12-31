@@ -90,7 +90,7 @@ final class AboutPage implements HarpyPage {
                     @Override
                     public void onClick(View v) {
                         showingLicenses = true;
-                        rebuild();
+                        rebuild(true);
                     }
                 }), topMarginParams(16));
 
@@ -263,51 +263,33 @@ final class AboutPage implements HarpyPage {
     }
 
     private View buildHeader(String titleText) {
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-
-        ImageView back = HarpyIcons.create(activity,
-                HarpyIcons.Icon.BACK_CHEVRON, dp(20), theme.accent);
-        back.setPadding(dp(10), dp(10), dp(10), dp(10));
-        back.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (showingLicenses) {
-                    showingLicenses = false;
-                    rebuild();
-                } else {
-                    host.onAboutBack();
-                }
-            }
-        });
-        header.addView(back);
-
-        TextView title = new TextView(activity);
-        title.setText(titleText);
-        title.setTextSize(20);
-        title.setTypeface(Fonts.comfortaaLight(activity));
-        title.setTextColor(theme.text);
-        title.setGravity(Gravity.CENTER);
-        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        HarpyPageHeader.Parts parts = HarpyPageHeader.build(
+                activity, theme, titleText, true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (showingLicenses) {
+                            showingLicenses = false;
+                            rebuild(false);
+                        } else {
+                            host.onAboutBack();
+                        }
+                    }
+                });
         if (!showingLicenses) {
             ImageView more = HarpyIcons.create(activity,
                     HarpyIcons.Icon.ELLIPSIS_VERTICAL, dp(20), theme.text);
             more.setPadding(dp(10), dp(10), dp(10), dp(10));
-            more.setLayoutParams(new LinearLayout.LayoutParams(dp(40), dp(40)));
+            more.setBackground(HarpyButtons.transparentRipple(activity, theme, 20));
             more.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     showOverflowMenu();
                 }
             });
-            header.addView(more);
-        } else {
-            View headerSpacer = new View(activity);
-            header.addView(headerSpacer, new LinearLayout.LayoutParams(dp(40), 1));
+            parts.endActions.addView(more, new LinearLayout.LayoutParams(dp(44), dp(44)));
         }
-        return header;
+        return parts.root;
     }
 
     private void showOverflowMenu() {
@@ -479,17 +461,34 @@ final class AboutPage implements HarpyPage {
     }
 
     private void rebuild() {
+        rebuild(null);
+    }
+
+    private void rebuild(Boolean isPush) {
         if (content == null) return;
         content.removeAllViews();
         buildContent();
         if (rootView != null) rootView.scrollTo(0, 0);
+        if (isPush != null && !theme.performanceMode && rootView != null && rootView.getWidth() > 0) {
+            content.animate().cancel();
+            float dx = isPush.booleanValue()
+                    ? rootView.getWidth() * 0.14f : -rootView.getWidth() * 0.08f;
+            content.setTranslationX(dx);
+            content.setAlpha(0f);
+            content.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(isPush.booleanValue() ? 220 : 180)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                    .start();
+        }
     }
 
     @Override
     public boolean onBackPressed() {
         if (showingLicenses) {
             showingLicenses = false;
-            rebuild();
+            rebuild(false);
             return true;
         }
         return false;

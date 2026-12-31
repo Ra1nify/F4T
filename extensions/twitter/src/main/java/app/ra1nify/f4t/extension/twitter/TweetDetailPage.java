@@ -360,6 +360,7 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
         list.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -754,6 +755,11 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
     }
 
     @Override
+    public String routeKey() {
+        return model != null && model.tweetId > 0L ? "tweet:" + model.tweetId : "";
+    }
+
+    @Override
     public boolean onBackPressed() {
         handleBackAction();
         return true;
@@ -884,6 +890,7 @@ final class TweetDetailPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

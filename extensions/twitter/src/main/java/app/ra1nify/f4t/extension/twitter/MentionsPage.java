@@ -153,6 +153,7 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
         listView.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(android.widget.AbsListView view, int scrollState) {
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -638,6 +639,9 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
                     host.openNotificationUrl(notif.url);
                 } else if (targetTweet != null) {
                     host.openTweetDetail(targetTweet);
+                } else if (host != null && notif.notificationId != null
+                        && !notif.notificationId.isEmpty()) {
+                    host.openNotificationDetail(notif);
                 }
             }
         });
@@ -920,6 +924,7 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;
@@ -944,6 +949,7 @@ final class MentionsPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

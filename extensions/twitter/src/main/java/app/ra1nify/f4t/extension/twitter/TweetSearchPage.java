@@ -233,6 +233,7 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
         listView.setOnScrollListener(new android.widget.AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(android.widget.AbsListView view, int scrollState) {
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -1197,6 +1198,8 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
         if (list == null) return;
         if (host instanceof ListShowPage.Host && list.id != null && !list.id.isEmpty()) {
             ((ListShowPage.Host) host).onListClick(list.id, list.name != null ? list.name : "");
+        } else if (activity instanceof HarpyActivity && list.id != null && !list.id.isEmpty()) {
+            ((HarpyActivity) activity).openListById(list.id);
         } else if (list.id != null && !list.id.isEmpty()) {
             NavIntents.openUrl(activity, "https://twitter.com/i/lists/" + Uri.encode(list.id));
         } else {
@@ -1796,6 +1799,7 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;
@@ -1820,6 +1824,7 @@ final class TweetSearchPage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

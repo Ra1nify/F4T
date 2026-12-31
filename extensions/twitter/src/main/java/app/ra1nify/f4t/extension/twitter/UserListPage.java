@@ -78,6 +78,14 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
     private String nextCursor = "";
     private String pagedKind = "";
     private String pagedId = "";
+    private String headerTitleOverride = "";
+
+    void setHeaderTitleOverride(String title) {
+        this.headerTitleOverride = title != null ? title.trim() : "";
+        if (titleView != null && !this.headerTitleOverride.isEmpty()) {
+            titleView.setText(this.headerTitleOverride);
+        }
+    }
 
     private final Runnable swapRunnable = new Runnable() {
         @Override
@@ -172,7 +180,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                 Gravity.CENTER_VERTICAL | Gravity.START));
 
         titleView = new TextView(activity);
-        titleView.setText(title);
+        titleView.setText(!headerTitleOverride.isEmpty() ? headerTitleOverride : title);
         titleView.setTextSize(20 + theme.fontDelta);
         titleView.setTypeface(Fonts.comfortaaLight(activity));
         titleView.setTextColor(theme.text);
@@ -239,6 +247,8 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
 
         rootView = root;
         if (relationMode) {
+            seedDefaultRelationTabs();
+            renderRelationTabs();
             fetchConnectionTabs();
             if (loading && users.isEmpty()) {
                 loading = false;
@@ -390,7 +400,10 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                 public void onClick(View v) {
                     if (destroyed || tab.kind == relationKind) return;
                     relationKind = tab.kind;
-                    if (titleView != null) titleView.setText(titleForKind(relationKind));
+                    if (titleView != null) {
+            titleView.setText(!headerTitleOverride.isEmpty()
+                    ? headerTitleOverride : titleForKind(relationKind));
+        }
                     renderRelationTabs();
                     loadRelationList(relationKind, true);
                 }
@@ -399,6 +412,19 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
             if (i > 0) lp.leftMargin = dp(8);
             relationTabRow.addView(pill, lp);
         }
+    }
+
+    private void seedDefaultRelationTabs() {
+        if (!relationTabs.isEmpty()) return;
+        relationTabs.add(new RelationTab(
+                BackendServices.ConnectionKind.FOLLOWING,
+                labelForKind(BackendServices.ConnectionKind.FOLLOWING)));
+        relationTabs.add(new RelationTab(
+                BackendServices.ConnectionKind.FOLLOWERS,
+                labelForKind(BackendServices.ConnectionKind.FOLLOWERS)));
+        relationTabs.add(new RelationTab(
+                BackendServices.ConnectionKind.FOLLOWERS_YOU_FOLLOW,
+                labelForKind(BackendServices.ConnectionKind.FOLLOWERS_YOU_FOLLOW)));
     }
 
     private void fetchConnectionTabs() {
@@ -415,7 +441,7 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed || tabs == null) return;
-                                relationTabs.clear();
+                                List<RelationTab> fetched = new ArrayList<>();
                                 boolean hasCurrent = false;
                                 for (BackendTypes.ConnectionTab tab : tabs) {
                                     if (tab == null) continue;
@@ -425,19 +451,25 @@ final class UserListPage implements HarpyPage, LegacyUserCardView.Listener {
                                     String label = tab.title != null && !tab.title.trim().isEmpty()
                                             ? tab.title.trim() : labelForKind(kind);
                                     boolean duplicate = false;
-                                    for (RelationTab existing : relationTabs) {
+                                    for (RelationTab existing : fetched) {
                                         if (existing.kind == kind) {
                                             duplicate = true;
                                             break;
                                         }
                                     }
                                     if (duplicate) continue;
-                                    relationTabs.add(new RelationTab(kind, label));
+                                    fetched.add(new RelationTab(kind, label));
                                     if (kind == relationKind) hasCurrent = true;
                                 }
-                                if (!hasCurrent && relationKind != null) {
-                                    relationTabs.add(0, new RelationTab(
-                                            relationKind, labelForKind(relationKind)));
+                                if (fetched.isEmpty()) {
+                                    seedDefaultRelationTabs();
+                                } else {
+                                    relationTabs.clear();
+                                    relationTabs.addAll(fetched);
+                                    if (!hasCurrent && relationKind != null) {
+                                        relationTabs.add(0, new RelationTab(
+                                                relationKind, labelForKind(relationKind)));
+                                    }
                                 }
                                 renderRelationTabs();
                             }

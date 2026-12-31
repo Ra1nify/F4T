@@ -111,34 +111,20 @@ final class ArticlesListPage implements HarpyPage {
     }
 
     private View buildHeader() {
-        LinearLayout header = new LinearLayout(activity);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(8), 0, dp(12), 0);
-
-        backView = HarpyIcons.create(activity, HarpyIcons.Icon.BACK_CHEVRON, dp(20), theme.text);
-        backView.setPadding(dp(10), dp(10), dp(10), dp(10));
-        backView.setBackground(HarpyButtons.transparentRipple(activity, theme, 20));
-        HarpyA11y.button(backView, HarpyI18n.t("common.back", "back"));
-        backView.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (host != null) host.onArticlesBack();
-            }
-        });
-        header.addView(backView, new LinearLayout.LayoutParams(dp(40), dp(40)));
-
-        titleView = new TextView(activity);
-        titleView.setText(HarpyI18n.t("articles.title", "articles"));
+        HarpyPageHeader.Parts parts = HarpyPageHeader.build(
+                activity, theme,
+                HarpyI18n.t("articles.title", "articles"),
+                true,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        if (host != null) host.onArticlesBack();
+                    }
+                });
+        backView = parts.backView;
+        titleView = parts.titleView;
         titleView.setTextSize(20 + theme.fontDelta);
-        titleView.setTypeface(Fonts.comfortaaLight(activity));
-        titleView.setTextColor(theme.text);
-        titleView.setGravity(Gravity.CENTER_VERTICAL);
-        titleView.setSingleLine(true);
-        titleView.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1f);
-        tp.leftMargin = dp(4);
-        header.addView(titleView, tp);
+        parts.setEndActionWidthDp(92);
 
         newButton = new LinearLayout(activity);
         newButton.setOrientation(LinearLayout.HORIZONTAL);
@@ -166,8 +152,10 @@ final class ArticlesListPage implements HarpyPage {
                 if (host != null) host.openArticleComposer(null);
             }
         });
-        header.addView(newButton, new LinearLayout.LayoutParams(-2, -2));
-        return header;
+        LinearLayout.LayoutParams nbLp = new LinearLayout.LayoutParams(-2, -2);
+        nbLp.rightMargin = dp(12);
+        parts.endActions.addView(newButton, nbLp);
+        return parts.root;
     }
 
     private void styleNewButton() {

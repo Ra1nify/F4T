@@ -219,50 +219,6 @@ public final class StockHttpJsonEngine {
         return last;
     }
 
-    /**
-     * Logged-out JSON POST used by the Harpy-owned OCF login flow. Reuses the host's
-     * Retrofit Call.Factory (Basic/OAuth2 + guest/device headers) and never bypasses
-     * this engine for login traffic.
-     */
-    public static HttpJsonResult executeLoginJsonPost(Object callFactory, String url,
-                                                       String jsonBody, String att,
-                                                       String guestToken) {
-        long start = System.currentTimeMillis();
-        if (callFactory == null) {
-            return new HttpJsonResult(0, false, null, null,
-                    "No host login Call.Factory", 0L, url);
-        }
-        Map<String, String> headers = new java.util.HashMap<>();
-        if (att != null && !att.isEmpty()) headers.put("att", att);
-        if (guestToken != null && !guestToken.isEmpty()) {
-            headers.put("X-Guest-Token", guestToken);
-        }
-        return executeRequest(callFactory, url, "POST",
-                jsonBody != null ? jsonBody : "{}", JSON_MEDIA_TYPE, start, headers);
-    }
-
-    /** Requests a guest token through the host's logged-out transport. */
-    public static HttpJsonResult executeLoginGuestActivate(Object callFactory, String url) {
-        long start = System.currentTimeMillis();
-        if (callFactory == null) {
-            return new HttpJsonResult(0, false, null, null,
-                    "No host login Call.Factory", 0L, url);
-        }
-        return executeRequest(callFactory, url, "POST", null, null, start, null);
-    }
-
-    /** Logged-out form POST (e.g. POST /oauth2/token grant_type=client_credentials). */
-    public static HttpJsonResult executeLoginFormPost(Object callFactory, String url,
-                                                      String formBody) {
-        long start = System.currentTimeMillis();
-        if (callFactory == null) {
-            return new HttpJsonResult(0, false, null, null,
-                    "No host login Call.Factory", 0L, url);
-        }
-        return executeRequest(callFactory, url, "POST",
-                formBody != null ? formBody : "", FORM_MEDIA_TYPE, start, null);
-    }
-
     /** Executes an authenticated REST GET request (e.g. /1.1/account/settings.json). */
     public static HttpJsonResult executeRestGet(long userId, String url) {
         long start = System.currentTimeMillis();
@@ -592,6 +548,10 @@ public final class StockHttpJsonEngine {
                 }
             }
             boolean ok = code >= 200 && code < 300 && parseErr == null;
+            if (code == 999) {
+                String snippet = raw != null && raw.length() > 300 ? raw.substring(0, 300) : raw;
+                Log.w(TAG, "host interceptor HTTP 999 url=" + url + " body=" + snippet);
+            }
             String err = ok ? null : (parseErr != null ? parseErr : ("HTTP " + code));
             HttpJsonResult result = new HttpJsonResult(code, ok, parsed, raw, err,
                     elapsed(startMs), url);
@@ -812,6 +772,12 @@ public final class StockHttpJsonEngine {
             }
             in = (InputStream) respBody.getClass().getMethod("byteStream").invoke(respBody);
             long written = streamToFileAtomic(in, tmp, dest);
+            long expected = parseContentLength(response);
+            if (expected > 0L && written != expected) {
+                deleteQuietly(dest);
+                return new BackendTypes.BinaryDownloadResult(0, ct, written,
+                        "truncated download");
+            }
             return new BackendTypes.BinaryDownloadResult(code, ct, written, null);
         } catch (Throwable t) {
             deleteQuietly(tmp);
@@ -917,6 +883,78 @@ public final class StockHttpJsonEngine {
         }
     }
 
+    /** Lightweight response container for unsigned third-party HTTP calls. */
+    public static final class UnsignedHttpResult {
+        public final int code;
+        public final String body;
+
+        public UnsignedHttpResult(int code, String body) {
+            this.code = code;
+            this.body = body;
+        }
+    }
+
+    /**
+     * Blocking unsigned HTTP request (GET/POST) returning status code and UTF-8 body
+     * capped at 4 MB. Background thread only; never throws.
+     */
+    public static UnsignedHttpResult executeUnsignedRequest(String url, String method,
+                                                            String body,
+                                                            Map<String, String> headers) {
+        java.net.HttpURLConnection conn = null;
+        java.io.InputStream in = null;
+        java.io.OutputStream outStream = null;
+        try {
+            conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(20000);
+            String m = method != null ? method.toUpperCase(java.util.Locale.ROOT) : "GET";
+            conn.setRequestMethod(m);
+            conn.setRequestProperty("User-Agent", "Mozilla/5.0");
+            if (headers != null) {
+                for (Map.Entry<String, String> e : headers.entrySet()) {
+                    if (e.getKey() != null && e.getValue() != null) {
+                        conn.setRequestProperty(e.getKey(), e.getValue());
+                    }
+                }
+            }
+            if ("POST".equals(m) && body != null) {
+                byte[] payload = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                conn.setDoOutput(true);
+                conn.setFixedLengthStreamingMode(payload.length);
+                outStream = conn.getOutputStream();
+                outStream.write(payload);
+                outStream.flush();
+            }
+            int code = conn.getResponseCode();
+            in = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+            if (in == null) return new UnsignedHttpResult(code, "");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            long total = 0L;
+            while ((n = in.read(buf)) != -1) {
+                total += n;
+                if (total > 4L * 1024L * 1024L) {
+                    return new UnsignedHttpResult(code, null);
+                }
+                out.write(buf, 0, n);
+            }
+            return new UnsignedHttpResult(
+                    code, new String(out.toByteArray(), java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Throwable t) {
+            return new UnsignedHttpResult(0, null);
+        } finally {
+            try {
+                if (outStream != null) outStream.close();
+            } catch (Throwable ignored) {
+            }
+            closeQuietly(in);
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     private static BackendTypes.BinaryDownloadResult downloadViaHttpUrlConnection(String url, File dest) {
         HttpURLConnection conn = null;
         InputStream in = null;
@@ -937,6 +975,12 @@ public final class StockHttpJsonEngine {
             }
             in = conn.getInputStream();
             long written = streamToFileAtomic(in, tmp, dest);
+            long expected = conn.getContentLengthLong();
+            if (expected > 0L && written != expected) {
+                deleteQuietly(dest);
+                return new BackendTypes.BinaryDownloadResult(0, ct, written,
+                        "truncated download");
+            }
             return new BackendTypes.BinaryDownloadResult(code, ct, written, null);
         } catch (Throwable t) {
             deleteQuietly(tmp);
@@ -951,6 +995,17 @@ public final class StockHttpJsonEngine {
         File parent = dest.getParentFile();
         if (parent != null && !parent.exists()) parent.mkdirs();
         return File.createTempFile(dest.getName() + ".", ".tmp", parent);
+    }
+
+    private static long parseContentLength(Object response) {
+        try {
+            Object h = response.getClass().getMethod("header", String.class)
+                    .invoke(response, "Content-Length");
+            if (h == null) return 0L;
+            return Long.parseLong(String.valueOf(h).trim());
+        } catch (Throwable ignored) {
+            return 0L;
+        }
     }
 
     private static long streamToFileAtomic(InputStream in, File tmp, File dest) throws Exception {

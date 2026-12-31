@@ -560,6 +560,35 @@ final class StockComposeService implements BackendServices.ComposeService {
     }
 
     @Override
+    public void fetchUnsyncedDrafts(final BackendTypes.Callback<List<BackendTypes.DraftPostItem>> callback) {
+        final long uid = env.getActiveUserId();
+        StockHttpJsonEngine.runBackground(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    StockHttpJsonEngine.HttpJsonResult res =
+                            StockHttpJsonEngine.executeGraphqlPostRead(uid, "unsyncedDrafts", new JSONObject());
+                    if (!res.ok) {
+                        StockHttpJsonEngine.postError(callback, StockHttpJsonEngine.toBackendError(res));
+                        return;
+                    }
+                    List<BackendTypes.DraftPostItem> items =
+                            TwitterJsonParser.parseDraftPosts(res.json);
+                    if (items.isEmpty() && StockHarpyBackend.hasGraphqlErrors(res.json)) {
+                        StockHttpJsonEngine.postError(callback, StockHttpJsonEngine.toBackendError(res));
+                        return;
+                    }
+                    StockHttpJsonEngine.postSuccess(callback, items);
+                } catch (Throwable t) {
+                    Log.w(StockHarpyBackend.TAG, "backend task failed", t);
+                    StockHttpJsonEngine.postError(callback,
+                            BackendTypes.Error.of(BackendTypes.ErrorKind.UNKNOWN, t.getMessage()));
+                }
+            }
+        });
+    }
+
+    @Override
     public void createDraftPost(final String text, final long replyToTweetId,
                                 final String quoteUrl, final List<String> mediaIds,
                                 final BackendTypes.Callback<String> callback) {

@@ -69,4 +69,9 @@ interface HarpyPage {
     default void onRequestPermissionsResult(int requestCode, String[] permissions,
                                             int[] grantResults) {
     }
+
+    /** Optional canonical key used by HarpyRouter to avoid duplicate top stack pushes. */
+    default String routeKey() {
+        return "";
+    }
 }

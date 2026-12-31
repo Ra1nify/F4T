@@ -46,6 +46,10 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
 
         void openNotificationUrl(String url);
 
+        /** Opens the aggregate notification detail timeline when available. */
+        default void openNotificationDetail(NotificationModel notification) {
+        }
+
         void setAppBarHidden(boolean hidden);
 
         void onModelsChanged(List<TweetModel> models);
@@ -583,9 +587,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
         listView.setOnScrollListener(new AbsListView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(AbsListView view, int scrollState) {
-                if (scrollState == AbsListView.OnScrollListener.SCROLL_STATE_FLING) {
-                    InlineMediaPlayer.pauseAll();
-                }
+                InlineMediaPlayer.onScrollStateChanged(scrollState);
             }
 
             @Override
@@ -1189,6 +1191,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;
@@ -1213,6 +1216,7 @@ final class TimelinePage implements HarpyPage, TweetCardView.Listener {
                             @Override
                             public void run() {
                                 if (destroyed) return;
+                                if (result != null && result.handledExternally) return;
                                 if (result != null && !result.text.isEmpty()) {
                                     model.translatedText = result.text;
                                     model.translatedFromLang = result.sourceLanguage;

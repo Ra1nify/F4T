@@ -20,6 +20,7 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -61,9 +62,18 @@ final class XChatBridge {
         void onResult(MessagesModel.SafetyNumberResult result);
     }
 
+    interface StringCallback {
+        void onResult(String value);
+    }
+
+    interface CreateGroupCallback {
+        void onResult(boolean ok, String conversationIdOrError);
+    }
+
     private static final String TAG = "F4THarpy";
     private static final long TIMEOUT_SEC = 20L;
     private static final long LIVE_DEBOUNCE_MS = 220L;
+    private static final int MAX_NICKNAME_LENGTH = 32;
 
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
     private static final ExecutorService SUSPEND_POOL = Executors.newCachedThreadPool();
@@ -285,52 +295,129 @@ final class XChatBridge {
     }
 
     /** Forwards a message (including encrypted media attachment when present) to targetConvId. */
-    static void forwardMessage(final Context context, final String targetConversationId,
+    static void forwardMessage(final Context context, final String sourceConversationId,
+                               final String targetConversationId,
                                final MessagesModel.Message message,
                                final BoolCallback callback) {
-        if (targetConversationId == null || targetConversationId.isEmpty() || message == null) {
+        if (targetConversationId == null || targetConversationId.isEmpty()) {
+            notifyBool(callback, false, "invalid_forward");
+            return;
+        }
+        forwardMessageToMany(context, sourceConversationId,
+                java.util.Collections.singletonList(targetConversationId), message, callback);
+    }
+
+    /**
+     * Forwards a message (including encrypted media attachment when present) to up to 5
+     * target conversations. Encrypted media is decrypted once using {@code sourceConversationId}.
+     */
+    static void forwardMessageToMany(final Context context, final String sourceConversationId,
+                                     final List<String> targetConversationIds,
+                                     final MessagesModel.Message message,
+                                     final BoolCallback callback) {
+        final List<String> targets = new java.util.ArrayList<String>();
+        if (targetConversationIds != null) {
+            java.util.LinkedHashSet<String> seen = new java.util.LinkedHashSet<String>();
+            for (int i = 0; i < targetConversationIds.size() && seen.size() < 5; i++) {
+                String id = targetConversationIds.get(i);
+                if (id != null) {
+                    String trimmed = id.trim();
+                    if (!trimmed.isEmpty()) seen.add(trimmed);
+                }
+            }
+            targets.addAll(seen);
+        }
+        if (targets.isEmpty() || message == null) {
             notifyBool(callback, false, "invalid_forward");
             return;
         }
         final String text = message.text != null ? message.text.trim() : "";
-        if (message.attachments != null && !message.attachments.isEmpty()) {
-            final MessagesModel.Attachment att = message.attachments.get(0);
-            if (att != null && att.localPath != null && !att.localPath.isEmpty()) {
-                File f = new File(att.localPath);
-                if (f.exists() && f.length() > 0L) {
-                    String mime = guessMimeForAttachment(att);
-                    sendMedia(context, targetConversationId, Uri.fromFile(f), mime, text, callback);
-                    return;
-                }
-            }
-            if (att != null && att.url != null && !att.url.isEmpty() && context != null) {
-                resolveEncryptedMedia(context, targetConversationId, message, att,
-                        new MediaCallback() {
-                            @Override
-                            public void onResolved(String path) {
-                                if (path != null && !path.isEmpty()) {
-                                    File f = new File(path);
-                                    if (f.exists() && f.length() > 0L) {
-                                        sendMedia(context, targetConversationId, Uri.fromFile(f),
-                                                guessMimeForAttachment(att), text, callback);
-                                        return;
-                                    }
-                                }
-                                if (!text.isEmpty()) {
-                                    sendText(targetConversationId, text, callback);
-                                } else {
-                                    notifyBool(callback, false, "media_resolve_failed");
-                                }
-                            }
-                        });
+        final MessagesModel.Attachment att =
+                (message.attachments != null && !message.attachments.isEmpty())
+                        ? message.attachments.get(0) : null;
+        if (att != null && att.localPath != null && !att.localPath.isEmpty()) {
+            File f = new File(att.localPath);
+            if (f.exists() && f.length() > 0L) {
+                fanOutMediaForward(context, targets, f, guessMimeForAttachment(att), text, callback);
                 return;
             }
+        }
+        if (att != null && att.url != null && !att.url.isEmpty() && context != null) {
+            final String decryptConvId =
+                    (sourceConversationId != null && !sourceConversationId.isEmpty())
+                            ? sourceConversationId : targets.get(0);
+            resolveEncryptedMedia(context, decryptConvId, message, att,
+                    new MediaCallback() {
+                        @Override
+                        public void onResolved(String path) {
+                            if (path != null && !path.isEmpty()) {
+                                File f = new File(path);
+                                if (f.exists() && f.length() > 0L) {
+                                    fanOutMediaForward(context, targets, f,
+                                            guessMimeForAttachment(att), text, callback);
+                                    return;
+                                }
+                            }
+                            if (!text.isEmpty()) {
+                                fanOutTextForward(targets, text, callback);
+                            } else {
+                                notifyBool(callback, false, "media_resolve_failed");
+                            }
+                        }
+                    });
+            return;
         }
         if (text.isEmpty()) {
             notifyBool(callback, false, "empty");
             return;
         }
-        sendText(targetConversationId, text, callback);
+        fanOutTextForward(targets, text, callback);
+    }
+
+    private static void fanOutMediaForward(final Context context, final List<String> targets,
+                                           final File file, final String mime,
+                                           final String text, final BoolCallback callback) {
+        final int total = targets.size();
+        final java.util.concurrent.atomic.AtomicInteger remaining =
+                new java.util.concurrent.atomic.AtomicInteger(total);
+        final java.util.concurrent.atomic.AtomicInteger okCount =
+                new java.util.concurrent.atomic.AtomicInteger(0);
+        final Uri uri = Uri.fromFile(file);
+        for (int i = 0; i < total; i++) {
+            final String targetId = targets.get(i);
+            sendMedia(context, targetId, uri, mime, text, new BoolCallback() {
+                @Override
+                public void onResult(boolean ok, String detail) {
+                    if (ok) okCount.incrementAndGet();
+                    if (remaining.decrementAndGet() == 0) {
+                        int succ = okCount.get();
+                        notifyBool(callback, succ > 0, succ + "/" + total);
+                    }
+                }
+            });
+        }
+    }
+
+    private static void fanOutTextForward(final List<String> targets, final String text,
+                                          final BoolCallback callback) {
+        final int total = targets.size();
+        final java.util.concurrent.atomic.AtomicInteger remaining =
+                new java.util.concurrent.atomic.AtomicInteger(total);
+        final java.util.concurrent.atomic.AtomicInteger okCount =
+                new java.util.concurrent.atomic.AtomicInteger(0);
+        for (int i = 0; i < total; i++) {
+            final String targetId = targets.get(i);
+            sendText(targetId, text, new BoolCallback() {
+                @Override
+                public void onResult(boolean ok, String detail) {
+                    if (ok) okCount.incrementAndGet();
+                    if (remaining.decrementAndGet() == 0) {
+                        int succ = okCount.get();
+                        notifyBool(callback, succ > 0, succ + "/" + total);
+                    }
+                }
+            });
+        }
     }
 
     private static String guessMimeForAttachment(MessagesModel.Attachment att) {
@@ -674,6 +761,238 @@ final class XChatBridge {
                     Log.w(TAG, "XChat removeReaction failed", t);
                     notifyBool(callback, false, t.getMessage());
                 }
+            }
+        });
+    }
+
+    /** Pins or unpins a conversation via pinConvHandler's db.j1.y and job.r0.a(Pins). */
+    static void setConversationPinned(final String conversationId, final boolean pinned,
+                                      final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()) {
+            notifyBool(callback, false, "invalid_pin_conv_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object handler = findSingletonDeep(graph, "pinConvHandler");
+                    if (handler == null) {
+                        notifyBool(callback, false, "pin_conv_handler_missing");
+                        return;
+                    }
+                    Class<?> syncJobCls = loadClass("userMetadataSyncJob");
+                    if (syncJobCls == null) {
+                        notifyBool(callback, false, "metadata_sync_job_unavailable");
+                        return;
+                    }
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (convIdObj == null) {
+                        notifyBool(callback, false, "invalid_conv_id");
+                        return;
+                    }
+                    Class<?> seqCls = loadClass("seqIdClass");
+                    Object dbObj = null;
+                    Object syncJobObj = null;
+                    Method updateMethod = null;
+                    for (Field f : handler.getClass().getDeclaredFields()) {
+                        if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
+                        Class<?> ft = f.getType();
+                        if (ft.isPrimitive() || isCoroutineContextType(ft)) continue;
+                        f.setAccessible(true);
+                        Object val = f.get(handler);
+                        if (val == null) continue;
+                        if (syncJobCls.isAssignableFrom(ft) || syncJobCls.isInstance(val)) {
+                            if (syncJobObj == null) syncJobObj = val;
+                        } else if (dbObj == null) {
+                            Method candidate = findPinConvDbMethod(val, convIdObj, seqCls);
+                            if (candidate != null) {
+                                dbObj = val;
+                                updateMethod = candidate;
+                            }
+                        }
+                    }
+                    if (dbObj == null || updateMethod == null) {
+                        notifyBool(callback, false, "pin_conv_db_missing");
+                        return;
+                    }
+                    if (syncJobObj == null) {
+                        notifyBool(callback, false, "metadata_sync_job_missing");
+                        return;
+                    }
+                    Object syncTypeEnum = resolveEnum("userMetadataSyncType", "Pins");
+                    if (syncTypeEnum == null) {
+                        notifyBool(callback, false, "metadata_sync_type_missing");
+                        return;
+                    }
+                    Method syncMethod = findMetadataSyncMethod(syncJobObj, syncTypeEnum);
+                    if (syncMethod == null) {
+                        notifyBool(callback, false, "metadata_sync_method_missing");
+                        return;
+                    }
+                    updateMethod.setAccessible(true);
+                    Object res = invokeSuspend(dbObj, updateMethod,
+                            new Object[]{convIdObj, pinned ? Boolean.TRUE : Boolean.FALSE, null, null});
+                    boolean ok = !isFailureResult(res);
+                    if (ok) {
+                        syncMethod.setAccessible(true);
+                        syncMethod.invoke(syncJobObj, syncTypeEnum);
+                    }
+                    Log.i(TAG, "XChat setConversationPinned conv=" + conversationId
+                            + " pinned=" + pinned + " ok=" + ok + " res=" + res);
+                    notifyBool(callback, ok, ok ? "" : String.valueOf(res));
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat setConversationPinned failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Sets or clears a peer user's nickname via host XChat nicknameHandler.a(jh, new, orig, cont). */
+    static void setUserNickname(final String peerUserId, final String newNickname,
+                                final String originalNickname, final BoolCallback callback) {
+        final long peerUid = parseLongSafe(peerUserId);
+        if (peerUid <= 0L) {
+            notifyBool(callback, false, "invalid_peer_id");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        final String cleanNew;
+        if (newNickname == null || newNickname.trim().isEmpty()) {
+            cleanNew = null;
+        } else {
+            String trimmed = newNickname.trim();
+            if (trimmed.length() > MAX_NICKNAME_LENGTH) {
+                int end = MAX_NICKNAME_LENGTH;
+                if (Character.isHighSurrogate(trimmed.charAt(end - 1))) {
+                    end--;
+                }
+                cleanNew = trimmed.substring(0, end);
+            } else {
+                cleanNew = trimmed;
+            }
+        }
+        final String origOrNull = (originalNickname == null || originalNickname.trim().isEmpty())
+                ? null : originalNickname;
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object handler = findSingletonDeep(graph, "nicknameHandler");
+                    if (handler == null) {
+                        notifyBool(callback, false, "nickname_handler_missing");
+                        return;
+                    }
+                    Object jhObj = wrapUserIdForGraph(graph.getClass().getClassLoader(), peerUid);
+                    if (jhObj == null) {
+                        notifyBool(callback, false, "user_id_wrap_failed");
+                        return;
+                    }
+                    Method target = null;
+                    Method fallback = null;
+                    for (Method m : handler.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 4 && p[0].isInstance(jhObj)
+                                && p[1] == String.class && p[2] == String.class
+                                && isContinuationParam(p[3])) {
+                            if ("a".equals(m.getName())) {
+                                target = m;
+                                break;
+                            }
+                            if (fallback == null) fallback = m;
+                        }
+                    }
+                    if (target == null) target = fallback;
+                    if (target == null) {
+                        notifyBool(callback, false, "nickname_method_missing");
+                        return;
+                    }
+                    target.setAccessible(true);
+                    Object res = invokeSuspend(handler, target,
+                            new Object[]{jhObj, cleanNew, origOrNull, null});
+                    boolean ok = !isFailureResult(res);
+                    Log.i(TAG, "XChat setUserNickname cleared=" + (cleanNew == null)
+                            + " ok=" + ok + " res=" + res);
+                    notifyBool(callback, ok, ok ? "" : String.valueOf(res));
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat setUserNickname failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Reads a peer user's nickname via host XChat nicknameHandler's db.v9.d(jh, cont). */
+    static void getUserNickname(final String peerUserId, final StringCallback callback) {
+        if (callback == null) return;
+        final long peerUid = parseLongSafe(peerUserId);
+        if (peerUid <= 0L) {
+            notifyString(callback, "");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyString(callback, "");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                String nickname = "";
+                try {
+                    Object handler = findSingletonDeep(graph, "nicknameHandler");
+                    if (handler == null) {
+                        notifyString(callback, "");
+                        return;
+                    }
+                    Object jhObj = wrapUserIdForGraph(graph.getClass().getClassLoader(), peerUid);
+                    if (jhObj == null) {
+                        notifyString(callback, "");
+                        return;
+                    }
+                    Class<?> syncJobCls = loadClass("userMetadataSyncJob");
+                    Object dbObj = null;
+                    Method target = null;
+                    for (Field f : handler.getClass().getDeclaredFields()) {
+                        if (Modifier.isStatic(f.getModifiers()) || f.isSynthetic()) continue;
+                        Class<?> ft = f.getType();
+                        if (ft.isPrimitive() || isCoroutineContextType(ft)) continue;
+                        if (syncJobCls != null && syncJobCls.isAssignableFrom(ft)) continue;
+                        f.setAccessible(true);
+                        Object candidate = f.get(handler);
+                        if (candidate == null) continue;
+                        if (syncJobCls != null && syncJobCls.isInstance(candidate)) continue;
+                        Method m = findUserIdSuspendMethod(candidate, jhObj);
+                        if (m != null) {
+                            dbObj = candidate;
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (dbObj == null || target == null) {
+                        notifyString(callback, "");
+                        return;
+                    }
+                    target.setAccessible(true);
+                    Object res = invokeSuspend(dbObj, target, new Object[]{jhObj, null});
+                    if (res instanceof String) {
+                        nickname = (String) res;
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat getUserNickname failed", t);
+                }
+                notifyString(callback, nickname);
             }
         });
     }
@@ -1399,6 +1718,186 @@ final class XChatBridge {
         });
     }
 
+    /** Launches a group audio or video call via host {@code com.x.calling.navigator.b0.m(...)}. */
+    static void startGroupCall(final String conversationId, final String groupTitle,
+                               final boolean audioOnly, final BoolCallback cb) {
+        final java.util.concurrent.atomic.AtomicBoolean done =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        if (conversationId == null || conversationId.isEmpty()) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "invalid_conversation_id");
+            }
+            return;
+        }
+        final long activeUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+        final String navClassName = getClassName("callingNavigator");
+        if (navClassName == null || navClassName.isEmpty() || activeUid <= 0L) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "calling_navigator_unavailable");
+            }
+            return;
+        }
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object navigator = app.ra1nify.f4t.extension.twitter.stock.StockUserGraph
+                            .resolveUserObjectByClass(activeUid, navClassName);
+                    if (navigator == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "calling_navigator_unavailable");
+                        }
+                        return;
+                    }
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (convIdObj == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "conv_id_wrap_failed");
+                        }
+                        return;
+                    }
+                    Method target = null;
+                    for (Method m : navigator.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers())) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 4 && p[0].isInstance(convIdObj)
+                                && p[1] == String.class
+                                && (p[2] == boolean.class || p[2] == Boolean.class)
+                                && p[3].isInterface()) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "start_group_call_method_unavailable");
+                        }
+                        return;
+                    }
+                    Class<?> fn1 = target.getParameterTypes()[3];
+                    Object navCb = Proxy.newProxyInstance(
+                            fn1.getClassLoader(), new Class<?>[]{fn1},
+                            new InvocationHandler() {
+                                @Override
+                                public Object invoke(Object proxy, Method method, Object[] args) {
+                                    if ("invoke".equals(method.getName())) {
+                                        Object route = (args != null && args.length > 0)
+                                                ? args[0] : null;
+                                        if (route != null) {
+                                            Log.i(TAG, "XChat startGroupCall route=" + route);
+                                            if (done.compareAndSet(false, true)) {
+                                                notifyBool(cb, true, audioOnly ? "audio" : "video");
+                                            }
+                                        }
+                                    }
+                                    return null;
+                                }
+                            });
+                    target.setAccessible(true);
+                    target.invoke(navigator, convIdObj,
+                            groupTitle != null ? groupTitle : "",
+                            Boolean.valueOf(audioOnly), navCb);
+                    if (done.compareAndSet(false, true)) {
+                        notifyBool(cb, true, audioOnly ? "audio" : "video");
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat startGroupCall failed", t);
+                    if (done.compareAndSet(false, true)) {
+                        notifyBool(cb, false, t.getMessage());
+                    }
+                }
+            }
+        });
+    }
+
+    /** Joins a call link via host {@code com.x.calling.navigator.b0.v(String, Function1)}. */
+    static void joinCallLink(final String url, final BoolCallback cb) {
+        final java.util.concurrent.atomic.AtomicBoolean done =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        if (url == null || url.trim().isEmpty()) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "invalid_call_link");
+            }
+            return;
+        }
+        final String trimmed = url.trim();
+        final long activeUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+        final String navClassName = getClassName("callingNavigator");
+        if (navClassName == null || navClassName.isEmpty() || activeUid <= 0L) {
+            if (done.compareAndSet(false, true)) {
+                notifyBool(cb, false, "calling_navigator_unavailable");
+            }
+            return;
+        }
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object navigator = app.ra1nify.f4t.extension.twitter.stock.StockUserGraph
+                            .resolveUserObjectByClass(activeUid, navClassName);
+                    if (navigator == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "calling_navigator_unavailable");
+                        }
+                        return;
+                    }
+                    Method target = null;
+                    for (Method m : navigator.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers())) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        Class<?> ret = m.getReturnType();
+                        if (p.length == 2 && p[0] == String.class && p[1].isInterface()
+                                && (ret == boolean.class || ret == Boolean.class)) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "join_call_method_unavailable");
+                        }
+                        return;
+                    }
+                    Class<?> fn1 = target.getParameterTypes()[1];
+                    Object navCb = Proxy.newProxyInstance(
+                            fn1.getClassLoader(), new Class<?>[]{fn1},
+                            new InvocationHandler() {
+                                @Override
+                                public Object invoke(Object proxy, Method method, Object[] args) {
+                                    if ("invoke".equals(method.getName())) {
+                                        Object route = (args != null && args.length > 0)
+                                                ? args[0] : null;
+                                        if (route != null) {
+                                            Log.i(TAG, "XChat joinCallLink route=" + route);
+                                            if (done.compareAndSet(false, true)) {
+                                                notifyBool(cb, true, "joined");
+                                            }
+                                        }
+                                    }
+                                    return null;
+                                }
+                            });
+                    target.setAccessible(true);
+                    Object result = target.invoke(navigator, trimmed, navCb);
+                    if (Boolean.TRUE.equals(result)) {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, true, "joined");
+                        }
+                    } else {
+                        if (done.compareAndSet(false, true)) {
+                            notifyBool(cb, false, "invalid_call_link");
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat joinCallLink failed", t);
+                    if (done.compareAndSet(false, true)) {
+                        notifyBool(cb, false, t.getMessage());
+                    }
+                }
+            }
+        });
+    }
+
     // ---- ObjectGraph & reflection helpers ----
 
     private static Object findSingletonDeep(Object root, String key) {
@@ -1514,6 +2013,57 @@ final class XChatBridge {
             }
         }
         return null;
+    }
+
+    private static boolean isCoroutineContextType(Class<?> cls) {
+        if (cls == null) return false;
+        if ("kotlin.coroutines.CoroutineContext".equals(cls.getName())) return true;
+        for (Class<?> iface : cls.getInterfaces()) {
+            if (isCoroutineContextType(iface)) return true;
+        }
+        return isCoroutineContextType(cls.getSuperclass());
+    }
+
+    private static Method findPinConvDbMethod(Object dbObj, Object convIdObj, Class<?> seqCls) {
+        Method fallback = null;
+        for (Method m : dbObj.getClass().getDeclaredMethods()) {
+            if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 4 && p[0].isInstance(convIdObj)
+                    && p[1] == boolean.class && isContinuationParam(p[3])) {
+                if (seqCls != null && p[2].isAssignableFrom(seqCls)) return m;
+                if (fallback == null) fallback = m;
+            }
+        }
+        return fallback;
+    }
+
+    private static Method findMetadataSyncMethod(Object syncJobObj, Object syncTypeEnum) {
+        Method fallback = null;
+        for (Method m : syncJobObj.getClass().getDeclaredMethods()) {
+            if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 1 && m.getReturnType() == void.class
+                    && p[0].isInstance(syncTypeEnum)) {
+                if ("a".equals(m.getName())) return m;
+                if (fallback == null) fallback = m;
+            }
+        }
+        return fallback;
+    }
+
+    private static Method findUserIdSuspendMethod(Object target, Object userIdObj) {
+        Method fallback = null;
+        for (Method m : target.getClass().getDeclaredMethods()) {
+            if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length == 2 && m.getReturnType() == Object.class
+                    && p[0].isInstance(userIdObj) && isContinuationParam(p[1])) {
+                if ("d".equals(m.getName())) return m;
+                if (fallback == null) fallback = m;
+            }
+        }
+        return fallback;
     }
 
     private static Object wrapUserIdForGraph(ClassLoader cl, long userId) {
@@ -2350,5 +2900,764 @@ final class XChatBridge {
                 cb.onResolved(path);
             }
         });
+    }
+
+    private static void notifyString(final StringCallback cb, final String value) {
+        if (cb == null) return;
+        final String safe = value != null ? value : "";
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                cb.onResult(safe);
+            }
+        });
+    }
+
+    private static void notifyCreateGroup(final CreateGroupCallback cb, final boolean ok,
+                                          final String value) {
+        if (cb == null) return;
+        final String safe = value != null ? value : "";
+        MAIN.post(new Runnable() {
+            @Override
+            public void run() {
+                cb.onResult(ok, safe);
+            }
+        });
+    }
+
+    /** Edits a previously sent E2EE message via host XChat handler.q0 SuspendLambda. */
+    static void editMessage(final String conversationId, final long sequenceNumber,
+                            final String newText, final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty() || sequenceNumber <= 0L
+                || newText == null || newText.trim().isEmpty()) {
+            notifyBool(callback, false, "invalid_edit_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        final String trimmed = newText.trim();
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object handler = findSingletonDeep(graph, "messageEditHandler");
+                    Class<?> lambdaCls = loadClass("editMessageLambda");
+                    if (handler == null || lambdaCls == null) {
+                        notifyBool(callback, false, "edit_unavailable");
+                        return;
+                    }
+                    Object convIdObj = parseConversationId(conversationId);
+                    Object seqObj = constructSingleLongWrapper(
+                            loadClass("seqIdClass"), sequenceNumber);
+                    if (convIdObj == null || seqObj == null) {
+                        notifyBool(callback, false, "invalid_edit_params");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 5 && p[0] == String.class && p[1].isInstance(handler)
+                                && p[2].isInstance(seqObj) && p[3].isInstance(convIdObj)
+                                && isContinuationParam(p[4])) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "edit_ctor_missing");
+                        return;
+                    }
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            trimmed, handler, seqObj, convIdObj, null}, 4, "editMessage");
+                    boolean ok = (res instanceof Boolean)
+                            ? ((Boolean) res).booleanValue()
+                            : !isFailureResult(res);
+                    Log.i(TAG, "XChat editMessage conv=" + conversationId + " seq=" + sequenceNumber
+                            + " ok=" + ok + " res=" + res);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : String.valueOf(res));
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat editMessage failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Creates an E2EE group conversation via host XChat j7 SuspendLambda. */
+    static void createGroup(final String name, final List<String> memberUserIds,
+                            final CreateGroupCallback callback) {
+        if (memberUserIds == null || memberUserIds.isEmpty()) {
+            notifyCreateGroup(callback, false, "no_members");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyCreateGroup(callback, false, "graph_unavailable");
+            return;
+        }
+        final String cleanName = (name != null && !name.trim().isEmpty()) ? name.trim() : null;
+        final List<String> copyIds = new java.util.ArrayList<String>(memberUserIds);
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("createGroupLambda");
+                    Object normalType = resolveEnum("groupTypeEnum", "Normal");
+                    if (manager == null || lambdaCls == null || normalType == null) {
+                        notifyCreateGroup(callback, false, "create_group_unavailable");
+                        return;
+                    }
+                    long selfUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                    Object selfJh = resolveSelfUserId(manager, cl, selfUid);
+                    Set<Object> members = wrapUserIdSet(cl, copyIds, selfUid);
+                    if (members.isEmpty() || selfJh == null) {
+                        notifyCreateGroup(callback, false, "invalid_group_members");
+                        return;
+                    }
+                    // Host createGroup expects creator in the admins set (x1.b).
+                    Set<Object> allMembers = new LinkedHashSet<Object>(members);
+                    allMembers.add(selfJh);
+                    Set<Object> admins = Collections.singleton(selfJh);
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 11 && p[0] == boolean.class && p[1] == boolean.class
+                                && p[2] == String.class && p[3].isInstance(normalType)
+                                && p[4].isInstance(manager) && p[5] == Set.class
+                                && p[9] == Set.class && isContinuationParam(p[10])) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyCreateGroup(callback, false, "create_group_ctor_missing");
+                        return;
+                    }
+                    Class<?> fn1Cls = ctor.getParameterTypes()[6];
+                    Object noOpFn1 = newNoOpFunction1(cl, fn1Cls);
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            Boolean.FALSE, Boolean.FALSE, cleanName, normalType, manager,
+                            allMembers, noOpFn1, null, null, admins, null}, 10, "createGroup");
+                    String err = extractXResultError(res);
+                    if (err != null) {
+                        Log.w(TAG, "XChat createGroup failed: " + err);
+                        notifyCreateGroup(callback, false, err);
+                        return;
+                    }
+                    String convId = extractConversationIdFromResult(res);
+                    Log.i(TAG, "XChat createGroup ok conv=" + convId);
+                    onDmEntryWritten();
+                    notifyCreateGroup(callback, true, convId);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat createGroup failed", t);
+                    notifyCreateGroup(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Adds members to an E2EE group conversation via host XChat r6 SuspendLambda. */
+    static void addGroupMembers(final String conversationId, final List<String> memberUserIds,
+                                final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()
+                || memberUserIds == null || memberUserIds.isEmpty()) {
+            notifyBool(callback, false, "invalid_add_members_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        final List<String> copyIds = new java.util.ArrayList<String>(memberUserIds);
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("addMembersLambda");
+                    Object reason = resolveEnum("addMembersReasonEnum", "AddMemberScreen");
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (manager == null || lambdaCls == null || reason == null || convIdObj == null) {
+                        notifyBool(callback, false, "add_members_unavailable");
+                        return;
+                    }
+                    long selfUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                    Set<Object> members = wrapUserIdSet(cl, copyIds, selfUid);
+                    if (members.isEmpty()) {
+                        notifyBool(callback, false, "invalid_group_members");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 5 && p[0].isInstance(manager) && p[1].isInstance(reason)
+                                && p[2].isInstance(convIdObj) && p[3] == Set.class
+                                && isContinuationParam(p[4])) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "add_members_ctor_missing");
+                        return;
+                    }
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            manager, reason, convIdObj, members, null}, 4, "addGroupMembers");
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat addGroupMembers conv=" + conversationId
+                            + " count=" + members.size() + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat addGroupMembers failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Removes members from (or leaves) an E2EE group via host XChat x7 SuspendLambda. */
+    static void removeGroupMembers(final String conversationId, final List<String> memberUserIds,
+                                   final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()
+                || memberUserIds == null || memberUserIds.isEmpty()) {
+            notifyBool(callback, false, "invalid_remove_members_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        final List<String> copyIds = new java.util.ArrayList<String>(memberUserIds);
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("removeMembersLambda");
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (manager == null || lambdaCls == null || convIdObj == null) {
+                        notifyBool(callback, false, "remove_members_unavailable");
+                        return;
+                    }
+                    long selfUid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                    boolean hasSelf = false;
+                    boolean hasOther = false;
+                    Set<Object> targets = new LinkedHashSet<Object>();
+                    for (String idStr : copyIds) {
+                        long uid = parsePositiveLong(idStr);
+                        if (uid <= 0L) continue;
+                        if (uid == selfUid) hasSelf = true;
+                        else hasOther = true;
+                        Object jh = wrapUserIdForGraph(cl, uid);
+                        if (jh != null) targets.add(jh);
+                    }
+                    // Host x7 rejects mixing self-leave with removing other members.
+                    if (targets.isEmpty() || (hasSelf && hasOther)) {
+                        notifyBool(callback, false, "invalid_remove_targets");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 4 && p[0] == Set.class && p[1].isInstance(manager)
+                                && p[2].isInstance(convIdObj) && isContinuationParam(p[3])) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "remove_members_ctor_missing");
+                        return;
+                    }
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            targets, manager, convIdObj, null}, 3, "removeGroupMembers");
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat removeGroupMembers conv=" + conversationId
+                            + " self=" + hasSelf + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat removeGroupMembers failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Updates group title and/or description via host XChat q8.q (null leaves unchanged). */
+    static void updateGroupInfo(final String conversationId, final String newTitle,
+                                final String newDescription, final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()
+                || (newTitle == null && newDescription == null)) {
+            notifyBool(callback, false, "invalid_group_info_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Object convIdObj = parseConversationId(conversationId);
+                    Class<?> titleChangeCls = loadClass("groupTitleChange");
+                    Class<?> descChangeCls = loadClass("groupDescChange");
+                    if (manager == null || convIdObj == null
+                            || titleChangeCls == null || descChangeCls == null) {
+                        notifyBool(callback, false, "group_info_unavailable");
+                        return;
+                    }
+                    Object titleArg = null;
+                    if (newTitle != null) {
+                        String t = newTitle.trim();
+                        if (t.isEmpty()) {
+                            titleArg = getKotlinObjectSingleton(loadClass("groupTitleRemoved"));
+                        } else {
+                            Constructor<?> c = titleChangeCls.getDeclaredConstructor(String.class);
+                            c.setAccessible(true);
+                            titleArg = c.newInstance(t);
+                        }
+                    }
+                    Object descArg = null;
+                    if (newDescription != null) {
+                        String d = newDescription.trim();
+                        if (d.isEmpty()) {
+                            descArg = getKotlinObjectSingleton(loadClass("groupDescRemoved"));
+                        } else {
+                            Constructor<?> c = descChangeCls.getDeclaredConstructor(String.class);
+                            c.setAccessible(true);
+                            descArg = c.newInstance(d);
+                        }
+                    }
+                    Method target = null;
+                    for (Method m : manager.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 7 && p[0].isInstance(convIdObj)
+                                && p[2].isAssignableFrom(titleChangeCls)
+                                && p[3].isAssignableFrom(descChangeCls)
+                                && p[4] == boolean.class
+                                && isContinuationParam(p[6])) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        notifyBool(callback, false, "group_info_method_missing");
+                        return;
+                    }
+                    target.setAccessible(true);
+                    Object res = invokeSuspend(manager, target, new Object[]{
+                            convIdObj, null, titleArg, descArg, Boolean.FALSE, null, null});
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat updateGroupInfo conv=" + conversationId + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat updateGroupInfo failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Updates or removes the E2EE group avatar via host XChat q8.q (arg[1] = l1 / n1.a). */
+    static void updateGroupAvatar(final Context context, final String conversationId,
+                                  final Uri avatarUri, final boolean remove,
+                                  final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()
+                || (!remove && (context == null || avatarUri == null))) {
+            notifyBool(callback, false, "invalid_group_avatar_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        final Context appCtx = context != null && context.getApplicationContext() != null
+                ? context.getApplicationContext() : context;
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Object convIdObj = parseConversationId(conversationId);
+                    Class<?> avatarChangeCls = loadClass("groupAvatarChange");
+                    if (manager == null || convIdObj == null || avatarChangeCls == null) {
+                        notifyBool(callback, false, "group_avatar_unavailable");
+                        return;
+                    }
+                    Object avatarArg;
+                    if (remove) {
+                        avatarArg = getKotlinObjectSingleton(loadClass("groupAvatarRemoved"));
+                        if (avatarArg == null) {
+                            notifyBool(callback, false, "group_avatar_removed_missing");
+                            return;
+                        }
+                    } else {
+                        Class<?> sourceCls = loadClass("contentUriSource");
+                        if (sourceCls == null) {
+                            notifyBool(callback, false, "content_uri_source_missing");
+                            return;
+                        }
+                        Constructor<?> srcCtor = sourceCls.getDeclaredConstructor(
+                                android.content.ContentResolver.class, Uri.class);
+                        srcCtor.setAccessible(true);
+                        Object sourceObj = srcCtor.newInstance(
+                                appCtx.getContentResolver(), avatarUri);
+                        Constructor<?> avatarCtor = null;
+                        for (Constructor<?> c : avatarChangeCls.getDeclaredConstructors()) {
+                            Class<?>[] p = c.getParameterTypes();
+                            if (p.length == 2 && p[0].isInstance(sourceObj)
+                                    && p[1] == String.class) {
+                                avatarCtor = c;
+                                break;
+                            }
+                        }
+                        if (avatarCtor == null) {
+                            notifyBool(callback, false, "group_avatar_ctor_missing");
+                            return;
+                        }
+                        avatarCtor.setAccessible(true);
+                        avatarArg = avatarCtor.newInstance(sourceObj, avatarUri.toString());
+                    }
+                    Method target = null;
+                    for (Method m : manager.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 7 && p[0].isInstance(convIdObj)
+                                && p[1].isAssignableFrom(avatarArg.getClass())
+                                && p[4] == boolean.class
+                                && isContinuationParam(p[6])) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        notifyBool(callback, false, "group_avatar_method_missing");
+                        return;
+                    }
+                    target.setAccessible(true);
+                    Object res = invokeSuspend(manager, target, new Object[]{
+                            convIdObj, avatarArg, null, null, Boolean.FALSE, null, null});
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat updateGroupAvatar conv=" + conversationId
+                            + " remove=" + remove + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat updateGroupAvatar failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Updates E2EE group admin permissions via host XChat m8 SuspendLambda (6 flags). */
+    static void updateGroupAdminSettings(final String conversationId,
+                                         final boolean addMembers,
+                                         final boolean editGroupInfo,
+                                         final boolean sendMessages,
+                                         final boolean startGroupCall,
+                                         final boolean disappearingMessages,
+                                         final boolean blockScreenshots,
+                                         final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()) {
+            notifyBool(callback, false, "invalid_admin_settings_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("groupAdminSettingsLambda");
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (manager == null || lambdaCls == null || convIdObj == null) {
+                        notifyBool(callback, false, "admin_settings_unavailable");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 9 && p[0].isInstance(manager)
+                                && p[1].isInstance(convIdObj)
+                                && p[2] == boolean.class && p[3] == boolean.class
+                                && p[4] == boolean.class && p[5] == boolean.class
+                                && p[6] == boolean.class && p[7] == boolean.class
+                                && isContinuationParam(p[8])) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "admin_settings_ctor_missing");
+                        return;
+                    }
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            manager, convIdObj,
+                            Boolean.valueOf(addMembers),
+                            Boolean.valueOf(editGroupInfo),
+                            Boolean.valueOf(sendMessages),
+                            Boolean.valueOf(startGroupCall),
+                            Boolean.valueOf(disappearingMessages),
+                            Boolean.valueOf(blockScreenshots),
+                            null}, 8, "updateGroupAdminSettings");
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat updateGroupAdminSettings conv=" + conversationId
+                            + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat updateGroupAdminSettings failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Promotes/demotes a group admin or rejects a join request via host XChat q6 (mode 0/1/2). */
+    static void setGroupMemberAdmin(final String conversationId, final String targetUserId,
+                                    final int mode, final BoolCallback callback) {
+        final long targetUid = parsePositiveLong(targetUserId);
+        if (conversationId == null || conversationId.isEmpty() || targetUid <= 0L
+                || mode < 0 || mode > 2) {
+            notifyBool(callback, false, "invalid_admin_role_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("groupAdminRoleLambda");
+                    Object convIdObj = parseConversationId(conversationId);
+                    Object jh = wrapUserIdForGraph(cl, targetUid);
+                    if (manager == null || lambdaCls == null || convIdObj == null || jh == null) {
+                        notifyBool(callback, false, "admin_role_unavailable");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 5 && p[0].isInstance(manager)
+                                && p[1].isInstance(convIdObj)
+                                && p[2].isInstance(jh)
+                                && isContinuationParam(p[3])
+                                && p[4] == byte.class) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "admin_role_ctor_missing");
+                        return;
+                    }
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            manager, convIdObj, jh, null, Byte.valueOf((byte) mode)},
+                            3, "setGroupMemberAdmin");
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat setGroupMemberAdmin conv=" + conversationId
+                            + " target=" + targetUid + " mode=" + mode + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat setGroupMemberAdmin failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    private static Object runSuspendLambda(ClassLoader cl, Class<?> lambdaCls,
+                                           Constructor<?> ctor, Object[] args,
+                                           int contIndex, final String label) throws Exception {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final Object[] box = new Object[1];
+        args[contIndex] = newProxyContinuation(cl, latch, box);
+        ctor.setAccessible(true);
+        final Object lambda = ctor.newInstance(args);
+        final Method invokeSuspendMethod = lambdaCls.getDeclaredMethod(
+                "invokeSuspend", Object.class);
+        invokeSuspendMethod.setAccessible(true);
+        Class<?> unitCls = Class.forName("kotlin.Unit", false, cl);
+        final Object unit = unitCls.getField("INSTANCE").get(null);
+        Future<Object> future = SUSPEND_POOL.submit(new Callable<Object>() {
+            @Override
+            public Object call() throws Exception {
+                Object ret = invokeSuspendMethod.invoke(lambda, unit);
+                if (isSuspended(ret)) {
+                    if (!latch.await(TIMEOUT_SEC, TimeUnit.SECONDS)) {
+                        throw new TimeoutException("XChat " + label + " timed out");
+                    }
+                    return box[0];
+                }
+                return ret;
+            }
+        });
+        try {
+            return future.get(TIMEOUT_SEC + 2L, TimeUnit.SECONDS);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            throw new RuntimeException(cause);
+        }
+    }
+
+    private static Object resolveSelfUserId(Object groupManager, ClassLoader cl, long selfUid) {
+        if (selfUid > 0L) {
+            Object wrapped = wrapUserIdForGraph(cl, selfUid);
+            if (wrapped != null) return wrapped;
+        }
+        try {
+            for (Field f : groupManager.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                Class<?> ft = f.getType();
+                if (!ft.getName().startsWith("Lcom.x.models.".substring(1))
+                        && !ft.getName().startsWith("com.x.models.")) continue;
+                f.setAccessible(true);
+                Object v = f.get(groupManager);
+                if (v != null && v.getClass().getDeclaredFields().length == 1) {
+                    Field inner = v.getClass().getDeclaredFields()[0];
+                    if (inner.getType() == long.class) return v;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static Set<Object> wrapUserIdSet(ClassLoader cl, List<String> userIds, long excludeUid) {
+        Set<Object> set = new LinkedHashSet<Object>();
+        if (userIds == null) return set;
+        for (String idStr : userIds) {
+            long uid = parsePositiveLong(idStr);
+            if (uid <= 0L || (excludeUid > 0L && uid == excludeUid)) continue;
+            Object jh = wrapUserIdForGraph(cl, uid);
+            if (jh != null) set.add(jh);
+        }
+        return set;
+    }
+
+    private static long parsePositiveLong(String s) {
+        if (s == null) return -1L;
+        String t = s.trim();
+        if (t.isEmpty()) return -1L;
+        try {
+            long v = Long.parseLong(t);
+            return v > 0L ? v : -1L;
+        } catch (Throwable ignored) {
+            return -1L;
+        }
+    }
+
+    private static Object newNoOpFunction1(final ClassLoader cl, Class<?> fn1Cls) throws Exception {
+        final Object unit = Class.forName("kotlin.Unit", false, cl).getField("INSTANCE").get(null);
+        return Proxy.newProxyInstance(cl, new Class<?>[]{fn1Cls}, new InvocationHandler() {
+            @Override
+            public Object invoke(Object proxy, Method method, Object[] args) {
+                String n = method.getName();
+                if ("toString".equals(n)) return "F4TNoOpFn1";
+                if ("hashCode".equals(n)) return System.identityHashCode(proxy);
+                if ("equals".equals(n)) return proxy == (args != null && args.length > 0 ? args[0] : null);
+                return unit;
+            }
+        });
+    }
+
+    private static Object getKotlinObjectSingleton(Class<?> cls) {
+        if (cls == null) return null;
+        try {
+            for (Field f : cls.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers()) && cls.isAssignableFrom(f.getType())) {
+                    f.setAccessible(true);
+                    Object v = f.get(null);
+                    if (v != null) return v;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String extractXResultError(Object res) {
+        if (res == null) return "null_result";
+        if (isFailureResult(res)) return String.valueOf(res);
+        // com.x.result.b (Failure) holds a non-static Throwable field; c (Success) holds Object a.
+        try {
+            for (Field f : res.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                if (Throwable.class.isAssignableFrom(f.getType())) {
+                    f.setAccessible(true);
+                    Object t = f.get(res);
+                    if (t instanceof Throwable) {
+                        String m = ((Throwable) t).getMessage();
+                        return (m != null && !m.isEmpty()) ? m : t.getClass().getSimpleName();
+                    }
+                    return String.valueOf(res);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    private static String extractConversationIdFromResult(Object res) {
+        if (res == null) return "";
+        try {
+            for (Field f : res.getClass().getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                f.setAccessible(true);
+                Object inner = f.get(res);
+                if (inner == null) continue;
+                if (inner instanceof String) return (String) inner;
+                for (Field sf : inner.getClass().getDeclaredFields()) {
+                    if (Modifier.isStatic(sf.getModifiers())) continue;
+                    if (sf.getType() == String.class) {
+                        sf.setAccessible(true);
+                        Object val = sf.get(inner);
+                        if (val instanceof String && !((String) val).isEmpty()) {
+                            return (String) val;
+                        }
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
     }
 }

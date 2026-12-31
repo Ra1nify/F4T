@@ -73,6 +73,7 @@ public final class TweetModel {
     public boolean promoted;
     public boolean liked;
     public boolean retweeted;
+    public boolean downvoted;
     public boolean bookmarked;
     public boolean authorVerified;
     public boolean authorProtected;
