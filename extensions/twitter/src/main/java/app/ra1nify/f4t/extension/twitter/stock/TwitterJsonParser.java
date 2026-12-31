@@ -459,7 +459,7 @@ public final class TwitterJsonParser {
                 long durationMs = info.optLong("duration_millis", 0L);
                 float ar = parseAspectRatio(info.optJSONObject("aspect_ratio"));
                 Map<String, String> variants = new LinkedHashMap<>();
-                String bestUrl = pickBestVariant(info.optJSONArray("variants"), variants);
+                String bestUrl = pickBestVariant(info.optJSONArray("variants"), variants, isGif);
                 if (bestUrl.isEmpty() && previewUrl.isEmpty()) return null;
                 if (previewUrl.isEmpty()) previewUrl = bestUrl;
                 TweetModel.MediaItem item = new TweetModel.MediaItem(previewUrl,
@@ -479,7 +479,7 @@ public final class TwitterJsonParser {
             long durationMs = vi != null ? vi.optLong("duration_millis", 0L) : 0L;
             float ar = parseLegacyAspectRatio(vi != null ? vi.optJSONArray("aspect_ratio") : null);
             Map<String, String> variants = new LinkedHashMap<>();
-            String bestUrl = vi != null ? pickBestVariant(vi.optJSONArray("variants"), variants) : "";
+            String bestUrl = vi != null ? pickBestVariant(vi.optJSONArray("variants"), variants, isGif) : "";
             String previewUrl = !legacyUrl.isEmpty() ? legacyUrl : bestUrl;
             if (previewUrl.isEmpty()) return null;
             TweetModel.MediaItem item = new TweetModel.MediaItem(previewUrl,
@@ -513,7 +513,8 @@ public final class TwitterJsonParser {
         return (num > 0 && den > 0) ? ((float) num / (float) den) : 0f;
     }
 
-    private static String pickBestVariant(JSONArray arr, Map<String, String> outVariants) {
+    private static String pickBestVariant(JSONArray arr, Map<String, String> outVariants,
+                                          boolean preferLowest) {
         if (arr == null || arr.length() == 0) return "";
         List<JSONObject> mp4s = new ArrayList<>();
         String fallbackUrl = "";
@@ -540,7 +541,22 @@ public final class TwitterJsonParser {
             String label = br > 0 ? ((br / 1000) + " kbps") : ("mp4 #" + (i + 1));
             outVariants.put(label, optStringSafe(v, "url"));
         }
-        return !mp4s.isEmpty() ? optStringSafe(mp4s.get(0), "url") : fallbackUrl;
+        if (mp4s.isEmpty()) return fallbackUrl;
+        if (preferLowest) {
+            // Autoplay GIFs take the smallest mp4 (official-client behavior):
+            // first frame shows immediately and loop restarts stay cheap.
+            JSONObject lightest = null;
+            int lightestBr = Integer.MAX_VALUE;
+            for (JSONObject v : mp4s) {
+                int br = v.optInt("bit_rate", 0);
+                if (br > 0 && br < lightestBr) {
+                    lightestBr = br;
+                    lightest = v;
+                }
+            }
+            if (lightest != null) return optStringSafe(lightest, "url");
+        }
+        return optStringSafe(mp4s.get(0), "url");
     }
 
     private static void parseCardInto(TweetModel model, JSONObject card, JSONObject legacyCard) {

@@ -90,6 +90,8 @@ final class VideoPlayerOverlay {
     private TextureView fallbackTextureView;
     private MediaPlayer fallbackPlayer;
     private Surface fallbackSurface;
+    private LocalVideoDecoder.Handle decodeHandle;
+    private boolean decodePlaying;
     private int fallbackVideoWidth;
     private int fallbackVideoHeight;
     private PageListener pageListener;
@@ -340,7 +342,9 @@ final class VideoPlayerOverlay {
                         return;
                     }
                     try {
-                        videoView.setVideoPath(local.getAbsolutePath());
+                        // Local files play via the FD TextureView path: VideoView
+                        // routes absolute paths through ContentResolver and fails.
+                        playWithFdFallback(local, bindGeneration);
                     } catch (Throwable t) {
                         Log.w("F4THarpy", "local video setVideoPath failed: " + path, t);
                         if (errorView != null) errorView.setVisibility(View.VISIBLE);
@@ -355,7 +359,7 @@ final class VideoPlayerOverlay {
             return;
         }
         try {
-            videoView.setVideoPath(currentUrl);
+            videoView.setVideoURI(android.net.Uri.parse(currentUrl));
         } catch (Throwable ignored) {
         }
     }
@@ -363,8 +367,10 @@ final class VideoPlayerOverlay {
     private boolean shouldPrefetchSignedLocal(String url) {
         if (url == null || !url.startsWith("http")) return false;
         String lower = url.toLowerCase(Locale.ROOT);
-        return isGif || lower.contains("/dm_gif/") || lower.contains("/dm_video/")
-                || lower.contains("ton.twitter.com");
+        // Only authenticated endpoints need local prefetch; public /tweet_video/ GIF mp4s
+        // stream directly via VideoView and fall back to local decode on error.
+        return lower.contains("/dm_gif/") || lower.contains("/dm_video/")
+                || lower.contains("ton.twitter.com") || lower.contains("ton.x.com");
     }
 
     private void fetchAndPlayLocal(final String url, final int gen) {
@@ -433,7 +439,7 @@ final class VideoPlayerOverlay {
                     return;
                 }
                 try {
-                    videoView.setVideoPath(target.getAbsolutePath());
+                    playWithFdFallback(target, gen);
                 } catch (Throwable t) {
                     Log.w("F4THarpy", "cached video setVideoPath failed", t);
                     if (errorView != null) errorView.setVisibility(View.VISIBLE);
@@ -479,6 +485,17 @@ final class VideoPlayerOverlay {
     /** Pauses playback for activity lifecycle pause; resume via {@link #resumePlayback}. */
     void pausePlayback() {
         pausedByLifecycle = true;
+        if (decodeHandle != null) {
+            boolean wasPlaying = decodePlaying;
+            LocalVideoDecoder.pause(decodeHandle);
+            decodePlaying = false;
+            pendingAutoStart = pendingAutoStart || wasPlaying;
+            handler.removeCallbacks(hideChromeTask);
+            handler.removeCallbacks(showBufferTask);
+            handler.removeCallbacks(progressTick);
+            updateButtons();
+            return;
+        }
         boolean playing = false;
         try {
             playing = videoView.isPlaying();
@@ -496,6 +513,17 @@ final class VideoPlayerOverlay {
     void resumePlayback() {
         pausedByLifecycle = false;
         if (destroyed || completed) return;
+        if (decodeHandle != null) {
+            if (!pendingAutoStart) return;
+            pendingAutoStart = false;
+            LocalVideoDecoder.play(decodeHandle);
+            decodePlaying = true;
+            updateButtons();
+            scheduleAutoHide();
+            handler.removeCallbacks(progressTick);
+            handler.post(progressTick);
+            return;
+        }
         if (activePlayer == null || !pendingAutoStart) return;
         pendingAutoStart = false;
         try {
@@ -564,12 +592,79 @@ final class VideoPlayerOverlay {
                                     final File localFile, final int generation) {
         releaseFdMediaPlayerOnly();
         if (destroyed || generation != bindGeneration || fallbackTextureView != tv) return;
-        final MediaPlayer mp = new MediaPlayer();
-        final Surface surface = new Surface(surfaceTexture);
-        fallbackPlayer = mp;
-        fallbackSurface = surface;
+        // Single Surface producer per attempt; release before creating a fallback Surface.
+        final Surface decodeSurface = new Surface(surfaceTexture);
+        fallbackSurface = decodeSurface;
+        // Host Media3 class/method names are R8-obfuscated on 12.53+, so drive the
+        // in-process MediaExtractor/MediaCodec decoder directly for local/auth files.
+        LocalVideoDecoder.Handle dh = LocalVideoDecoder.start(localFile, decodeSurface,
+                isGif, !pausedByLifecycle && !userPaused,
+                new LocalVideoDecoder.Listener() {
+                    @Override
+                    public void onPrepared(long durationMs, int width, int height) {
+                        if (destroyed || generation != bindGeneration
+                                || fallbackTextureView != tv) return;
+                        decodePlaying = !pausedByLifecycle && !userPaused;
+                        Log.i("F4THarpy", "decode prepared url=" + currentUrl
+                                + " dur=" + durationMs
+                                + " size=" + width + "x" + height);
+                        if (bufferingSpinner != null) {
+                            bufferingSpinner.setVisibility(View.GONE);
+                        }
+                        if (errorView != null) errorView.setVisibility(View.GONE);
+                        fallbackVideoWidth = width;
+                        fallbackVideoHeight = height;
+                        applyFallbackTransform(tv, width, height);
+                        updateButtons();
+                        scheduleAutoHide();
+                    }
+
+                    @Override
+                    public void onFirstFrame() {
+                    }
+
+                    @Override
+                    public void onError() {
+                        if (decodeHandle == null) return;
+                        if (destroyed || generation != bindGeneration) return;
+                        Log.w("F4THarpy", "decode error url=" + currentUrl);
+                        showFdFallbackError(localFile);
+                    }
+
+                    @Override
+                    public void onCompletion() {
+                        if (destroyed || generation != bindGeneration) return;
+                        decodePlaying = false;
+                        if (!isGif) {
+                            completed = true;
+                            updateButtons();
+                            setChromeVisible(true);
+                        }
+                    }
+
+                    @Override
+                    public void onStateChanged(boolean playing) {
+                        decodePlaying = playing;
+                        if (!destroyed && generation == bindGeneration) {
+                            updateButtons();
+                        }
+                    }
+                });
+        if (dh != null) {
+            decodeHandle = dh;
+            return;
+        }
         try {
-            mp.setSurface(surface);
+            decodeSurface.release();
+        } catch (Throwable ignored) {
+        }
+        fallbackSurface = null;
+        final MediaPlayer mp = new MediaPlayer();
+        fallbackPlayer = mp;
+        final Surface mpSurface = new Surface(surfaceTexture);
+        fallbackSurface = mpSurface;
+        try {
+            mp.setSurface(mpSurface);
             mp.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
@@ -579,6 +674,9 @@ final class VideoPlayerOverlay {
                 public void onPrepared(MediaPlayer player) {
                     if (destroyed || generation != bindGeneration || fallbackPlayer != mp) return;
                     activePlayer = player;
+                    Log.i("F4THarpy", "FD media prepared url=" + currentUrl
+                            + " dur=" + player.getDuration()
+                            + " size=" + player.getVideoWidth() + "x" + player.getVideoHeight());
                     if (bufferingSpinner != null) bufferingSpinner.setVisibility(View.GONE);
                     if (errorView != null) errorView.setVisibility(View.GONE);
                     try {
@@ -636,15 +734,9 @@ final class VideoPlayerOverlay {
                     return true;
                 }
             });
-            FileInputStream fis = new FileInputStream(localFile);
-            try {
-                mp.setDataSource(fis.getFD());
-            } finally {
-                try {
-                    fis.close();
-                } catch (Throwable ignored) {
-                }
-            }
+            // Framework-managed local open (see InlineMediaPlayer): direct
+            // path opens are denied for app-private files by mediaserver.
+            mp.setDataSource(activity, android.net.Uri.fromFile(localFile));
             mp.prepareAsync();
         } catch (Throwable t) {
             Log.w("F4THarpy", "FD fallback prepare failed", t);
@@ -682,6 +774,11 @@ final class VideoPlayerOverlay {
     }
 
     private void releaseFdMediaPlayerOnly() {
+        if (decodeHandle != null) {
+            LocalVideoDecoder.release(decodeHandle);
+            decodeHandle = null;
+            decodePlaying = false;
+        }
         MediaPlayer mp = fallbackPlayer;
         fallbackPlayer = null;
         if (activePlayer == mp) activePlayer = null;
@@ -845,6 +942,18 @@ final class VideoPlayerOverlay {
             @Override
             public void onProgressChanged(HarpySlider bar, int progress, boolean fromUser) {
                 if (!fromUser) return;
+                if (decodeHandle != null) {
+                    long decodeDur = LocalVideoDecoder.getDurationMs(decodeHandle);
+                    if (decodeDur > 0L) {
+                        long target = decodeDur * progress / 1000L;
+                        LocalVideoDecoder.seekTo(decodeHandle, target);
+                        if (timeLabel != null) {
+                            timeLabel.setText(formatMs((int) target)
+                                    + " / " + formatMs((int) decodeDur));
+                        }
+                    }
+                    return;
+                }
                 int dur = videoView.getDuration();
                 if (dur > 0) {
                     int target = (int) ((long) dur * progress / 1000L);
@@ -1020,6 +1129,33 @@ final class VideoPlayerOverlay {
     }
 
     private void togglePlayPause() {
+        if (decodeHandle != null) {
+            if (completed) {
+                completed = false;
+                userPaused = false;
+                if (replayBtn != null) replayBtn.setVisibility(View.GONE);
+                LocalVideoDecoder.seekTo(decodeHandle, 0L);
+                LocalVideoDecoder.play(decodeHandle);
+                decodePlaying = true;
+                flashCenter(HarpyIcons.Icon.PLAY);
+            } else if (decodePlaying) {
+                LocalVideoDecoder.pause(decodeHandle);
+                decodePlaying = false;
+                userPaused = true;
+                pendingAutoStart = false;
+                flashCenter(HarpyIcons.Icon.PAUSE);
+            } else {
+                userPaused = false;
+                LocalVideoDecoder.play(decodeHandle);
+                decodePlaying = true;
+                flashCenter(HarpyIcons.Icon.PLAY);
+            }
+            handler.removeCallbacks(progressTick);
+            handler.post(progressTick);
+            updateButtons();
+            scheduleAutoHide();
+            return;
+        }
         if (completed) {
             completed = false;
             userPaused = false;
@@ -1050,6 +1186,21 @@ final class VideoPlayerOverlay {
     }
 
     private void seekBy(int deltaMs) {
+        if (decodeHandle != null) {
+            long dur = LocalVideoDecoder.getDurationMs(decodeHandle);
+            if (dur <= 0L) return;
+            long next = Math.max(0L, Math.min(dur,
+                    LocalVideoDecoder.getPositionMs(decodeHandle) + deltaMs));
+            LocalVideoDecoder.seekTo(decodeHandle, next);
+            try {
+                container.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+            } catch (Throwable ignored) {
+            }
+            flashCenter(deltaMs < 0 ? HarpyIcons.Icon.SEEK_BACK : HarpyIcons.Icon.SEEK_FWD);
+            updateProgress();
+            scheduleAutoHide();
+            return;
+        }
         int dur = videoView.getDuration();
         if (dur <= 0) return;
         int next = Math.max(0, Math.min(dur, videoView.getCurrentPosition() + deltaMs));
@@ -1157,6 +1308,19 @@ final class VideoPlayerOverlay {
 
     private void updateProgress() {
         if (scrubbing) return;
+        if (decodeHandle != null) {
+            long dur = LocalVideoDecoder.getDurationMs(decodeHandle);
+            long pos = LocalVideoDecoder.getPositionMs(decodeHandle);
+            if (dur > 0L) {
+                if (seekBar != null) {
+                    seekBar.setProgress((int) (pos * 1000L / dur));
+                }
+                if (timeLabel != null) {
+                    timeLabel.setText(formatMs((int) pos) + " / " + formatMs((int) dur));
+                }
+            }
+            return;
+        }
         int dur = videoView.getDuration();
         int pos = videoView.getCurrentPosition();
         if (dur > 0) {

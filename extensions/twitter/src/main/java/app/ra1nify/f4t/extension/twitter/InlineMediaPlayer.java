@@ -129,6 +129,7 @@ final class InlineMediaPlayer {
     private static View.OnAttachStateChangeListener activeAttachListener;
     private static Surface activeSurface;
     private static MediaPlayer activePlayer;
+    private static LocalVideoDecoder.Handle activeDecodeHandle;
     private static String activeUrl;
     private static boolean activePrepared;
     private static boolean activeStarted;
@@ -327,12 +328,24 @@ final class InlineMediaPlayer {
                                     cachedMagic, isGif, muted, gen);
                             return;
                         }
+                        if (isStreamableRemoteVideo(url)) {
+                            // Stream public mp4s (including /tweet_video/ GIFs) progressively
+                            // over HTTP; fall back to local download + in-process decode on error.
+                            playInTile(t, th, null, cacheDir, url, isGif, muted, gen, true);
+                            return;
+                        }
                         startRemoteDownload(tileRef, thumbRef, target, cacheDir,
                                 url, isGif, muted, gen);
                     }
                 });
             }
         });
+    }
+
+    /** Remote mp4s from the video CDN can stream progressively; other endpoints need sniffing. */
+    private static boolean isStreamableRemoteVideo(String url) {
+        return MediaResolver.isPlayableVideoUrl(url)
+                && url.contains("video.twimg.com/");
     }
 
     private static void startRemoteDownload(final WeakReference<FrameLayout> tileRef,
@@ -515,13 +528,14 @@ final class InlineMediaPlayer {
             return;
         }
 
-        playInTile(tile, thumbView, localFile, cacheDir, sourceUrl, isGif, muted, gen);
+        playInTile(tile, thumbView, localFile, cacheDir, sourceUrl, isGif, muted, gen, false);
     }
 
     private static void playInTile(final FrameLayout tile, final ImageView thumbView,
                                    final File localFile, final File cacheDir,
                                    final String sourceUrl, final boolean isGif,
-                                   final boolean muted, final int gen) {
+                                   final boolean muted, final int gen,
+                                   final boolean allowDownloadFallback) {
         releaseActivePlayerOnly();
         if (gen != generation || tile == null || tile.getContext() == null) {
             return;
@@ -565,7 +579,8 @@ final class InlineMediaPlayer {
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture surface, int width, int height) {
                 if (gen != generation || activeTextureView != tv) return;
-                startPlayer(tv, surface, localFile, cacheDir, sourceUrl, isGif, muted, gen);
+                startPlayer(tv, surface, localFile, cacheDir, sourceUrl, isGif, muted, gen,
+                        allowDownloadFallback);
             }
 
             @Override
@@ -612,7 +627,8 @@ final class InlineMediaPlayer {
         if (tv.isAvailable()) {
             SurfaceTexture st = tv.getSurfaceTexture();
             if (st != null) {
-                startPlayer(tv, st, localFile, cacheDir, sourceUrl, isGif, muted, gen);
+                startPlayer(tv, st, localFile, cacheDir, sourceUrl, isGif, muted, gen,
+                        allowDownloadFallback);
             }
         }
     }
@@ -620,14 +636,62 @@ final class InlineMediaPlayer {
     private static void startPlayer(final TextureView tv, SurfaceTexture surfaceTexture,
                                     final File localFile, final File cacheDir,
                                     final String sourceUrl, final boolean isGif,
-                                    final boolean muted, final int gen) {
+                                    final boolean muted, final int gen,
+                                    final boolean allowDownloadFallback) {
         if (gen != generation || activeTextureView != tv || surfaceTexture == null) return;
         releaseMediaPlayerOnly();
 
-        final MediaPlayer mp = new MediaPlayer();
         final Surface surface = new Surface(surfaceTexture);
-        activePlayer = mp;
         activeSurface = surface;
+        if (localFile != null) {
+            // In-process decode path: mediaserver rejects app-private files
+            // on some OEM builds, which breaks every MediaPlayer source type.
+            LocalVideoDecoder.Handle dh = LocalVideoDecoder.start(localFile, surface,
+                    isGif, true, new LocalVideoDecoder.Listener() {
+                        @Override
+                        public void onPrepared(long durationMs, int width, int height) {
+                            if (gen != generation || activeTextureView != tv) return;
+                            activePrepared = true;
+                            activeVideoWidth = width;
+                            activeVideoHeight = height;
+                            applyVideoTransform(tv, width, height);
+                            Log.i(TAG, "inline decode prepared url=" + sourceUrl
+                                    + " dur=" + durationMs
+                                    + " size=" + width + "x" + height);
+                        }
+
+                        @Override
+                        public void onFirstFrame() {
+                            if (gen != generation || activeTextureView != tv) return;
+                            activeStarted = true;
+                            revealActiveTextureView();
+                        }
+
+                        @Override
+                        public void onError() {
+                            if (gen != generation) return;
+                            Log.w(TAG, "inline decode error url=" + sourceUrl);
+                            scheduleDeleteIfCurrentInvalid(localFile, cacheDir, gen);
+                            releaseActivePlayerOnly(false);
+                        }
+
+                        @Override
+                        public void onCompletion() {
+                            if (!isGif) releaseActivePlayerOnly();
+                        }
+
+                        @Override
+                        public void onStateChanged(boolean playing) {
+                        }
+                    });
+            if (dh != null) {
+                activeDecodeHandle = dh;
+                return;
+            }
+        }
+
+        final MediaPlayer mp = new MediaPlayer();
+        activePlayer = mp;
 
         try {
             mp.setSurface(surface);
@@ -641,6 +705,9 @@ final class InlineMediaPlayer {
                 public void onPrepared(MediaPlayer player) {
                     if (gen != generation || activePlayer != mp) return;
                     activePrepared = true;
+                    Log.i(TAG, "inline media prepared url=" + sourceUrl
+                            + " dur=" + player.getDuration()
+                            + " size=" + player.getVideoWidth() + "x" + player.getVideoHeight());
                     try {
                         player.setLooping(isGif);
                         boolean audible = !isGif && !muted;
@@ -706,6 +773,23 @@ final class InlineMediaPlayer {
                 @Override
                 public boolean onError(MediaPlayer player, final int what, final int extra) {
                     if (gen != generation || activePlayer != mp) return true;
+                    if (allowDownloadFallback && localFile == null && sourceUrl != null
+                            && sourceUrl.startsWith("http")) {
+                        Log.i(TAG, "inline stream error, retrying local decode url=" + sourceUrl
+                                + " isGif=" + isGif + " what=" + what + " extra=" + extra);
+                        FrameLayout retryTile = activeTileRef != null ? activeTileRef.get() : null;
+                        ImageView retryThumb = activeThumbRef != null ? activeThumbRef.get() : null;
+                        releaseActivePlayerOnly(false);
+                        if (retryTile != null) {
+                            File target = new File(cacheDir, cacheKeyForUrl(sourceUrl) + ".mp4");
+                            pendingTileRef = new WeakReference<FrameLayout>(retryTile);
+                            pendingUrl = sourceUrl;
+                            startRemoteDownload(new WeakReference<FrameLayout>(retryTile),
+                                    retryThumb != null ? new WeakReference<ImageView>(retryThumb) : null,
+                                    target, cacheDir, sourceUrl, isGif, muted, gen);
+                        }
+                        return true;
+                    }
                     BG.execute(new Runnable() {
                         @Override
                         public void run() {
@@ -726,15 +810,12 @@ final class InlineMediaPlayer {
                 }
             });
 
-            // Use FileDescriptor instead of absolute path so mediaserver always has read access.
-            FileInputStream fis = new FileInputStream(localFile);
-            try {
-                mp.setDataSource(fis.getFD());
-            } finally {
-                try {
-                    fis.close();
-                } catch (Throwable ignored) {
-                }
+            // Framework-managed local open: mediaserver cannot open app-private
+            // paths directly, and raw FDs must not be closed under the player.
+            if (localFile != null) {
+                mp.setDataSource(tv.getContext(), android.net.Uri.fromFile(localFile));
+            } else {
+                mp.setDataSource(sourceUrl);
             }
             mp.prepareAsync();
         } catch (Throwable t) {
@@ -777,6 +858,10 @@ final class InlineMediaPlayer {
     }
 
     private static void releaseMediaPlayerOnly() {
+        if (activeDecodeHandle != null) {
+            LocalVideoDecoder.release(activeDecodeHandle);
+            activeDecodeHandle = null;
+        }
         MediaPlayer mp = activePlayer;
         activePlayer = null;
         if (mp != null) {
