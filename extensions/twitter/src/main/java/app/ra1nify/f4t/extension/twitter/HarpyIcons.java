@@ -11,6 +11,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
+import android.view.View;
 import android.widget.ImageView;
 
 /** Canvas-drawn monochrome icons. */
@@ -192,6 +193,10 @@ final class HarpyIcons {
             canvas.translate(bounds.left + (bounds.width() - 24f * scale) / 2f,
                     bounds.top + (bounds.height() - 24f * scale) / 2f);
             canvas.scale(scale, scale);
+            if (isDirectional(icon) && shouldMirror()) {
+                canvas.translate(24f, 0f);
+                canvas.scale(-1f, 1f);
+            }
             configurePaint();
 
             Path path = drawPath;
@@ -1104,6 +1109,22 @@ final class HarpyIcons {
         public void setColorFilter(ColorFilter colorFilter) {
             paint.setColorFilter(colorFilter);
             invalidateSelf();
+        }
+
+        private static boolean isDirectional(Icon target) {
+            return target == Icon.BACK_CHEVRON
+                    || target == Icon.REPLY
+                    || target == Icon.REPLY_ALL;
+        }
+
+        private boolean shouldMirror() {
+            return getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
+                    || HarpyI18n.isRtl();
+        }
+
+        @Override
+        public boolean isAutoMirrored() {
+            return isDirectional(icon);
         }
 
         @Override

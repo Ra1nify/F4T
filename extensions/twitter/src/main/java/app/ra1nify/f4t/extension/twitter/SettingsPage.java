@@ -2104,21 +2104,13 @@ final class SettingsPage implements HarpyPage {
     }
 
     private void showAppLanguageDialog() {
-        final String[] codes = {
-                HarpyI18n.LANG_SYSTEM,
-                HarpyI18n.LANG_EN_US,
-                HarpyI18n.LANG_ZH_CN,
-        };
-        String[] labels = {
-                HarpyI18n.displayName(HarpyI18n.LANG_SYSTEM),
-                HarpyI18n.displayName(HarpyI18n.LANG_EN_US),
-                HarpyI18n.displayName(HarpyI18n.LANG_ZH_CN),
-        };
+        final String[] codes = HarpyI18n.ALL_OPTION_CODES;
+        String[] labels = new String[codes.length];
         int selected = 0;
         for (int i = 0; i < codes.length; i++) {
+            labels[i] = HarpyI18n.displayName(codes[i]);
             if (codes[i].equals(appLanguage)) {
                 selected = i;
-                break;
             }
         }
         showRadioDialog(

@@ -50,7 +50,7 @@ final class PageActionFab {
         FrameLayout.LayoutParams dpParams = new FrameLayout.LayoutParams(dp(10), dp(10));
         dpParams.gravity = Gravity.TOP | Gravity.END;
         dpParams.topMargin = dp(6);
-        dpParams.rightMargin = dp(6);
+        dpParams.setMarginEnd(dp(6));
         badgeDot.setLayoutParams(dpParams);
         badgeDot.setVisibility(View.GONE);
         fab.addView(badgeDot, dpParams);
@@ -65,7 +65,7 @@ final class PageActionFab {
 
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2);
         params.gravity = Gravity.BOTTOM | Gravity.END;
-        params.rightMargin = dp(16);
+        params.setMarginEnd(dp(16));
         params.bottomMargin = navBarHeight + dp(bottomAppBar ? 76 : 16);
         fab.setLayoutParams(params);
         fab.setVisibility(View.GONE);

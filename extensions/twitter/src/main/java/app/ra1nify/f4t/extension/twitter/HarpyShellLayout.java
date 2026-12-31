@@ -149,7 +149,7 @@ final class HarpyShellLayout {
             FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
                     sidebarPx + leftSafe, -1, Gravity.START);
             sideNav.setLayoutParams(slp);
-            sideNav.setPadding(leftSafe, 0, 0, 0);
+            sideNav.setPaddingRelative(leftSafe, 0, 0, 0);
             if (theme != null) {
                 GradientDrawable bg = new GradientDrawable();
                 bg.setColor(theme.solidCard1);
@@ -162,17 +162,17 @@ final class HarpyShellLayout {
             FrameLayout.LayoutParams scp = new FrameLayout.LayoutParams(
                     sideColumnPx + rightSafe, -1, Gravity.END);
             sideColumnHost.setLayoutParams(scp);
-            sideColumnHost.setPadding(0, 0, rightSafe, 0);
+            sideColumnHost.setPaddingRelative(0, 0, rightSafe, 0);
             if (theme != null) {
                 sideColumnHost.setBackgroundColor(theme.solidCard1);
             }
         }
         if (pageHost != null) {
             FrameLayout.LayoutParams php = new FrameLayout.LayoutParams(-1, -1);
-            php.leftMargin = tablet ? (sidebarPx + leftSafe) : safeLeftPx;
-            php.rightMargin = sideColumnPx + rightSafe;
+            php.setMarginStart(tablet ? (sidebarPx + leftSafe) : safeLeftPx);
+            php.setMarginEnd(sideColumnPx + rightSafe);
             pageHost.setLayoutParams(php);
-            pageHost.setPadding(sidePad, pageHost.getPaddingTop(),
+            pageHost.setPaddingRelative(sidePad, pageHost.getPaddingTop(),
                     sidePad, Math.max(0, pageBottomInsetPx));
         }
         if (topBar != null) {
@@ -190,7 +190,7 @@ final class HarpyShellLayout {
         if (fab.getLayoutParams() instanceof FrameLayout.LayoutParams) {
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) fab.getLayoutParams();
             lp.gravity = Gravity.BOTTOM | Gravity.END;
-            lp.rightMargin = sidePad + HarpyLayout.dp(activity, 16);
+            lp.setMarginEnd(sidePad + HarpyLayout.dp(activity, 16));
             lp.bottomMargin = Math.max(0, bottomMarginPx);
             fab.setLayoutParams(lp);
         }
@@ -332,7 +332,7 @@ final class HarpyShellLayout {
             labelView.setSingleLine(true);
             labelView.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
-            tlp.leftMargin = HarpyLayout.dp(activity, 8);
+            tlp.setMarginStart(HarpyLayout.dp(activity, 8));
             row.addView(labelView, tlp);
         }
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
