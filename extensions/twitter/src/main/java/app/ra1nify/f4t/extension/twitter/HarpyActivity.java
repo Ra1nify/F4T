@@ -3475,6 +3475,18 @@ public final class HarpyActivity extends Activity
             showPage(PAGE_TIMELINE);
             return true;
         }
+        if (MessagesPage.parseInviteLink(rawUrl) != null) {
+            MessagesPage.showJoinInviteDialog(this, theme, rawUrl,
+                    new MessagesPage.JoinInviteCallback() {
+                        @Override
+                        public void onJoined(MessagesModel.Conversation conv) {
+                            if (conv != null && !isFinishing() && !isDestroyed()) {
+                                onOpenConversation(conv);
+                            }
+                        }
+                    });
+            return true;
+        }
 
         // Tweet status URL: /<user>/status/<id>, /<user>/statuses/<id>, or /i/status/<id>
         for (int i = 0; i < segs.size() - 1; i++) {

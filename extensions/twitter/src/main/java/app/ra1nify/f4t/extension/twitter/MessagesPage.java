@@ -1253,6 +1253,28 @@ final class MessagesPage implements HarpyPage {
         });
         box.addView(groupRow);
 
+        TextView inviteRow = new TextView(activity);
+        inviteRow.setText("+ " + HarpyI18n.t("dm.join_invite_link", "join via invite link"));
+        inviteRow.setTextSize(13);
+        inviteRow.setTypeface(Fonts.openSans(activity, true));
+        inviteRow.setTextColor(theme.accent);
+        inviteRow.setPadding(dp(6), dp(2), dp(6), dp(10));
+        inviteRow.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (newDmHolder[0] != null) newDmHolder[0].dismiss();
+                showJoinInviteDialog(activity, theme, "", new JoinInviteCallback() {
+                    @Override
+                    public void onJoined(MessagesModel.Conversation conv) {
+                        if (!destroyed && conv != null) {
+                            handleConversationOpen(conv);
+                        }
+                    }
+                });
+            }
+        });
+        box.addView(inviteRow);
+
         final android.widget.EditText searchBox = new android.widget.EditText(activity);
         searchBox.setHint(HarpyI18n.t("messages.new_dm_hint", "search people by @handle or name"));
         searchBox.setTextSize(15);
@@ -1351,6 +1373,224 @@ final class MessagesPage implements HarpyPage {
                 handler.postDelayed(pendingSearch[0], 350L);
             }
         });
+    }
+
+    interface JoinInviteCallback {
+        void onJoined(MessagesModel.Conversation conversation);
+    }
+
+    static final class InviteLinkTarget {
+        final boolean isGroup;
+        final String inviteId;
+        final String conversationId;
+        final String token;
+
+        private InviteLinkTarget(boolean isGroup, String inviteId,
+                                 String conversationId, String token) {
+            this.isGroup = isGroup;
+            this.inviteId = inviteId != null ? inviteId : "";
+            this.conversationId = conversationId != null ? conversationId : "";
+            this.token = token != null ? token : "";
+        }
+    }
+
+    /** Parses XChat 1:1 (/i/chat/invite/<id>) and group invite URLs/tokens. */
+    static InviteLinkTarget parseInviteLink(String raw) {
+        if (raw == null) return null;
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")
+                || trimmed.startsWith("x://") || trimmed.startsWith("twitter://")) {
+            android.net.Uri uri;
+            try {
+                uri = android.net.Uri.parse(trimmed);
+            } catch (Throwable ignored) {
+                return null;
+            }
+            java.util.List<String> segs = uri.getPathSegments();
+            String qConv = uri.getQueryParameter("conversation_id");
+            if (qConv == null || qConv.isEmpty()) qConv = uri.getQueryParameter("conv_id");
+            String qTok = uri.getQueryParameter("token");
+            if (qTok == null || qTok.isEmpty()) qTok = uri.getQueryParameter("invite_token");
+            if (qConv != null && !qConv.isEmpty() && qTok != null && !qTok.isEmpty()) {
+                return new InviteLinkTarget(true, "", qConv.trim(), qTok.trim());
+            }
+            if (segs != null) {
+                // /i/chat/group-invite/<convId>/<token>
+                if (segs.size() >= 5
+                        && "chat".equalsIgnoreCase(segs.get(1))
+                        && "group-invite".equalsIgnoreCase(segs.get(2))) {
+                    return new InviteLinkTarget(true, "", segs.get(3), segs.get(4));
+                }
+                // /i/chat/invite/<inviteId>
+                if (segs.size() >= 4
+                        && "chat".equalsIgnoreCase(segs.get(1))
+                        && "invite".equalsIgnoreCase(segs.get(2))) {
+                    return new InviteLinkTarget(false, segs.get(3), "", "");
+                }
+                // /messages/group-invite/<convId>/<token>
+                if (segs.size() >= 4
+                        && "messages".equalsIgnoreCase(segs.get(0))
+                        && "group-invite".equalsIgnoreCase(segs.get(1))) {
+                    return new InviteLinkTarget(true, "", segs.get(2), segs.get(3));
+                }
+            }
+            return null;
+        }
+        if (trimmed.contains(":")) {
+            int idx = trimmed.indexOf(':');
+            String c = trimmed.substring(0, idx).trim();
+            String t = trimmed.substring(idx + 1).trim();
+            if (!c.isEmpty() && !t.isEmpty()) {
+                return new InviteLinkTarget(true, "", c, t);
+            }
+        }
+        return new InviteLinkTarget(false, trimmed, "", "");
+    }
+
+    /** Shows an in-app dialog to preview/accept a group or 1:1 XChat invite link. */
+    static void showJoinInviteDialog(final Activity activity,
+                                     final HarpyTheme theme,
+                                     final String prefillUrl,
+                                     final JoinInviteCallback cb) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+
+        final android.widget.EditText input = new android.widget.EditText(activity);
+        input.setHint(HarpyI18n.t("dm.join_invite_hint",
+                "paste invite link or code"));
+        input.setTextSize(14);
+        input.setTypeface(Fonts.openSans(activity, false));
+        input.setTextColor(theme.text);
+        input.setHintTextColor(theme.subtext);
+        input.setSingleLine(true);
+        if (prefillUrl != null && !prefillUrl.isEmpty()) {
+            input.setText(prefillUrl);
+        }
+        box.addView(HarpyInputs.wrapClearable(activity, input, theme, null),
+                new LinearLayout.LayoutParams(-1, -2));
+
+        final TextView preview = new TextView(activity);
+        preview.setTextSize(13);
+        preview.setTypeface(Fonts.openSans(activity, false));
+        preview.setTextColor(theme.subtext);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+        pp.topMargin = Math.round(8f * activity.getResources().getDisplayMetrics().density);
+        box.addView(preview, pp);
+
+        InviteLinkTarget initial = parseInviteLink(prefillUrl);
+        if (initial != null && initial.isGroup) {
+            preview.setText(HarpyI18n.t("common.loading", "loading..."));
+            HarpyBackend.get().dm().fetchGroupInviteDetails(
+                    initial.conversationId, initial.token,
+                    new BackendTypes.Callback<BackendTypes.GroupInviteDetails>() {
+                        @Override
+                        public void onSuccess(final BackendTypes.GroupInviteDetails d) {
+                            activity.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                                    StringBuilder sb = new StringBuilder();
+                                    if (!d.groupName.isEmpty()) sb.append(d.groupName);
+                                    if (d.memberCount > 0) {
+                                        if (sb.length() > 0) sb.append(" · ");
+                                        sb.append(HarpyI18n.tf("dm.invite_member_count",
+                                                "%d members", d.memberCount));
+                                    }
+                                    if (!d.welcomeMessage.isEmpty()) {
+                                        if (sb.length() > 0) sb.append('\n');
+                                        sb.append(d.welcomeMessage);
+                                    }
+                                    preview.setText(sb.toString());
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onError(BackendTypes.Error err) {
+                            activity.runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                                    preview.setText(HarpyI18n.t("dm.invite_preview_failed",
+                                            "could not load invite preview"));
+                                }
+                            });
+                        }
+                    });
+        }
+
+        new HarpyDialog.Builder(activity, theme)
+                .tag("f4t_join_invite_dialog")
+                .title(HarpyI18n.t("dm.join_invite_link", "join via invite link"))
+                .view(box)
+                .negativeButton(HarpyI18n.t("common.cancel", "cancel"), null)
+                .positiveButton(HarpyI18n.t("dm.join_invite_btn", "join"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                String raw = input.getText() != null
+                                        ? input.getText().toString().trim() : "";
+                                final InviteLinkTarget target = parseInviteLink(raw);
+                                if (target == null) {
+                                    HarpyToast.show(activity, theme,
+                                            HarpyI18n.t("dm.invite_invalid",
+                                                    "invalid invite link"), true);
+                                    return;
+                                }
+                                BackendTypes.Callback<BackendTypes.RedeemInviteResult> resCb =
+                                        new BackendTypes.Callback<BackendTypes.RedeemInviteResult>() {
+                                            @Override
+                                            public void onSuccess(
+                                                    final BackendTypes.RedeemInviteResult r) {
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        if (activity.isFinishing()
+                                                                || activity.isDestroyed()) return;
+                                                        HarpyToast.show(activity, theme,
+                                                                HarpyI18n.t("dm.invite_joined",
+                                                                        "joined conversation"),
+                                                                false);
+                                                        HarpyBackend.get().dm().refresh(activity);
+                                                        if (cb != null && r != null
+                                                                && !r.conversationId.isEmpty()) {
+                                                            MessagesModel.Conversation conv =
+                                                                    new MessagesModel.Conversation();
+                                                            conv.conversationId = r.conversationId;
+                                                            conv.isGroup = target.isGroup;
+                                                            cb.onJoined(conv);
+                                                        }
+                                                    }
+                                                });
+                                            }
+
+                                            @Override
+                                            public void onError(BackendTypes.Error err) {
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        if (activity.isFinishing()
+                                                                || activity.isDestroyed()) return;
+                                                        HarpyToast.show(activity, theme,
+                                                                HarpyI18n.t("dm.invite_join_failed",
+                                                                        "failed to join via invite"),
+                                                                true);
+                                                    }
+                                                });
+                                            }
+                                        };
+                                if (target.isGroup) {
+                                    HarpyBackend.get().dm().requestToJoinGroup(
+                                            target.conversationId, target.token, resCb);
+                                } else {
+                                    HarpyBackend.get().dm().redeemInviteLink(
+                                            target.inviteId, resCb);
+                                }
+                            }
+                        })
+                .show();
     }
 
     private void showCreateGroupDialog() {

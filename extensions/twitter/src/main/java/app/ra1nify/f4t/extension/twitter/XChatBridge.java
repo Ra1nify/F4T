@@ -3022,6 +3022,230 @@ final class XChatBridge {
         });
     }
 
+    /** Updates or removes the E2EE group avatar via host XChat q8.q (arg[1] = l1 / n1.a). */
+    static void updateGroupAvatar(final Context context, final String conversationId,
+                                  final Uri avatarUri, final boolean remove,
+                                  final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()
+                || (!remove && (context == null || avatarUri == null))) {
+            notifyBool(callback, false, "invalid_group_avatar_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        final Context appCtx = context != null && context.getApplicationContext() != null
+                ? context.getApplicationContext() : context;
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Object convIdObj = parseConversationId(conversationId);
+                    Class<?> avatarChangeCls = loadClass("groupAvatarChange");
+                    if (manager == null || convIdObj == null || avatarChangeCls == null) {
+                        notifyBool(callback, false, "group_avatar_unavailable");
+                        return;
+                    }
+                    Object avatarArg;
+                    if (remove) {
+                        avatarArg = getKotlinObjectSingleton(loadClass("groupAvatarRemoved"));
+                        if (avatarArg == null) {
+                            notifyBool(callback, false, "group_avatar_removed_missing");
+                            return;
+                        }
+                    } else {
+                        Class<?> sourceCls = loadClass("contentUriSource");
+                        if (sourceCls == null) {
+                            notifyBool(callback, false, "content_uri_source_missing");
+                            return;
+                        }
+                        Constructor<?> srcCtor = sourceCls.getDeclaredConstructor(
+                                android.content.ContentResolver.class, Uri.class);
+                        srcCtor.setAccessible(true);
+                        Object sourceObj = srcCtor.newInstance(
+                                appCtx.getContentResolver(), avatarUri);
+                        Constructor<?> avatarCtor = null;
+                        for (Constructor<?> c : avatarChangeCls.getDeclaredConstructors()) {
+                            Class<?>[] p = c.getParameterTypes();
+                            if (p.length == 2 && p[0].isInstance(sourceObj)
+                                    && p[1] == String.class) {
+                                avatarCtor = c;
+                                break;
+                            }
+                        }
+                        if (avatarCtor == null) {
+                            notifyBool(callback, false, "group_avatar_ctor_missing");
+                            return;
+                        }
+                        avatarCtor.setAccessible(true);
+                        avatarArg = avatarCtor.newInstance(sourceObj, avatarUri.toString());
+                    }
+                    Method target = null;
+                    for (Method m : manager.getClass().getDeclaredMethods()) {
+                        if (Modifier.isStatic(m.getModifiers()) || m.isSynthetic()) continue;
+                        Class<?>[] p = m.getParameterTypes();
+                        if (p.length == 7 && p[0].isInstance(convIdObj)
+                                && p[1].isAssignableFrom(avatarArg.getClass())
+                                && p[4] == boolean.class
+                                && isContinuationParam(p[6])) {
+                            target = m;
+                            break;
+                        }
+                    }
+                    if (target == null) {
+                        notifyBool(callback, false, "group_avatar_method_missing");
+                        return;
+                    }
+                    target.setAccessible(true);
+                    Object res = invokeSuspend(manager, target, new Object[]{
+                            convIdObj, avatarArg, null, null, Boolean.FALSE, null, null});
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat updateGroupAvatar conv=" + conversationId
+                            + " remove=" + remove + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat updateGroupAvatar failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Updates E2EE group admin permissions via host XChat m8 SuspendLambda (6 flags). */
+    static void updateGroupAdminSettings(final String conversationId,
+                                         final boolean addMembers,
+                                         final boolean editGroupInfo,
+                                         final boolean sendMessages,
+                                         final boolean startGroupCall,
+                                         final boolean disappearingMessages,
+                                         final boolean blockScreenshots,
+                                         final BoolCallback callback) {
+        if (conversationId == null || conversationId.isEmpty()) {
+            notifyBool(callback, false, "invalid_admin_settings_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("groupAdminSettingsLambda");
+                    Object convIdObj = parseConversationId(conversationId);
+                    if (manager == null || lambdaCls == null || convIdObj == null) {
+                        notifyBool(callback, false, "admin_settings_unavailable");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 9 && p[0].isInstance(manager)
+                                && p[1].isInstance(convIdObj)
+                                && p[2] == boolean.class && p[3] == boolean.class
+                                && p[4] == boolean.class && p[5] == boolean.class
+                                && p[6] == boolean.class && p[7] == boolean.class
+                                && isContinuationParam(p[8])) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "admin_settings_ctor_missing");
+                        return;
+                    }
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            manager, convIdObj,
+                            Boolean.valueOf(addMembers),
+                            Boolean.valueOf(editGroupInfo),
+                            Boolean.valueOf(sendMessages),
+                            Boolean.valueOf(startGroupCall),
+                            Boolean.valueOf(disappearingMessages),
+                            Boolean.valueOf(blockScreenshots),
+                            null}, 8, "updateGroupAdminSettings");
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat updateGroupAdminSettings conv=" + conversationId
+                            + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat updateGroupAdminSettings failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
+    /** Promotes/demotes a group admin or rejects a join request via host XChat q6 (mode 0/1/2). */
+    static void setGroupMemberAdmin(final String conversationId, final String targetUserId,
+                                    final int mode, final BoolCallback callback) {
+        final long targetUid = parsePositiveLong(targetUserId);
+        if (conversationId == null || conversationId.isEmpty() || targetUid <= 0L
+                || mode < 0 || mode > 2) {
+            notifyBool(callback, false, "invalid_admin_role_args");
+            return;
+        }
+        final Object graph = resolveActiveGraph();
+        if (graph == null) {
+            notifyBool(callback, false, "graph_unavailable");
+            return;
+        }
+        POOL.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    ClassLoader cl = graph.getClass().getClassLoader();
+                    Object manager = findSingletonDeep(graph, "groupManager");
+                    Class<?> lambdaCls = loadClass("groupAdminRoleLambda");
+                    Object convIdObj = parseConversationId(conversationId);
+                    Object jh = wrapUserIdForGraph(cl, targetUid);
+                    if (manager == null || lambdaCls == null || convIdObj == null || jh == null) {
+                        notifyBool(callback, false, "admin_role_unavailable");
+                        return;
+                    }
+                    Constructor<?> ctor = null;
+                    for (Constructor<?> c : lambdaCls.getDeclaredConstructors()) {
+                        Class<?>[] p = c.getParameterTypes();
+                        if (p.length == 5 && p[0].isInstance(manager)
+                                && p[1].isInstance(convIdObj)
+                                && p[2].isInstance(jh)
+                                && isContinuationParam(p[3])
+                                && p[4] == byte.class) {
+                            ctor = c;
+                            break;
+                        }
+                    }
+                    if (ctor == null) {
+                        notifyBool(callback, false, "admin_role_ctor_missing");
+                        return;
+                    }
+                    Object res = runSuspendLambda(cl, lambdaCls, ctor, new Object[]{
+                            manager, convIdObj, jh, null, Byte.valueOf((byte) mode)},
+                            3, "setGroupMemberAdmin");
+                    String err = extractXResultError(res);
+                    boolean ok = (err == null);
+                    Log.i(TAG, "XChat setGroupMemberAdmin conv=" + conversationId
+                            + " target=" + targetUid + " mode=" + mode + " ok=" + ok);
+                    if (ok) onDmEntryWritten();
+                    notifyBool(callback, ok, ok ? "" : err);
+                } catch (Throwable t) {
+                    Log.w(TAG, "XChat setGroupMemberAdmin failed", t);
+                    notifyBool(callback, false, t.getMessage());
+                }
+            }
+        });
+    }
+
     private static Object runSuspendLambda(ClassLoader cl, Class<?> lambdaCls,
                                            Constructor<?> ctor, Object[] args,
                                            int contIndex, final String label) throws Exception {

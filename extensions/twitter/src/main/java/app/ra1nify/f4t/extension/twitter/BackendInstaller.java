@@ -69,6 +69,10 @@ final class BackendInstaller {
                     } else if ("xchat".equals(key)) {
                         XChatBridge.registerClasses(value);
                         entries++;
+                    } else if ("attestation".equals(key)) {
+                        app.ra1nify.f4t.extension.twitter.stock.StockLoginAuth
+                                .registerAttestationSpec(value);
+                        entries++;
                     }
                 }
                 if (app.ra1nify.f4t.extension.twitter.stock.OperationIdRegistry
@@ -1017,6 +1021,209 @@ final class BackendInstaller {
                                     final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
                                 XChatBridge.updateGroupInfo(conversationId, newTitle, newDescription,
                                         boolAdapter(callback, "update_group_info_failed"));
+                            }
+
+                            @Override
+                            public void updateGroupAvatar(
+                                    android.content.Context context,
+                                    String conversationId,
+                                    android.net.Uri avatarUri,
+                                    boolean remove,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                XChatBridge.updateGroupAvatar(context, conversationId, avatarUri, remove,
+                                        boolAdapter(callback, "update_group_avatar_failed"));
+                            }
+
+                            @Override
+                            public void updateGroupAdminSettings(
+                                    String conversationId,
+                                    boolean addMembers,
+                                    boolean editGroupInfo,
+                                    boolean sendMessages,
+                                    boolean startGroupCall,
+                                    boolean disappearingMessages,
+                                    boolean blockScreenshots,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                XChatBridge.updateGroupAdminSettings(conversationId,
+                                        addMembers, editGroupInfo, sendMessages,
+                                        startGroupCall, disappearingMessages, blockScreenshots,
+                                        boolAdapter(callback, "update_admin_settings_failed"));
+                            }
+
+                            @Override
+                            public void setGroupMemberAdmin(
+                                    String conversationId,
+                                    String targetUserId,
+                                    boolean grantAdmin,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<Boolean> callback) {
+                                XChatBridge.setGroupMemberAdmin(conversationId, targetUserId,
+                                        grantAdmin ? 0 : 1,
+                                        boolAdapter(callback, "set_group_admin_failed"));
+                            }
+
+                            @Override
+                            public void fetchGroupInviteDetails(
+                                    final String conversationId,
+                                    final String token,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.GroupInviteDetails> callback) {
+                                final long uid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.runBackground(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                try {
+                                                    org.json.JSONObject vars = new org.json.JSONObject();
+                                                    vars.put("conversation_id", conversationId != null ? conversationId : "");
+                                                    vars.put("token", token != null ? token : "");
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.HttpJsonResult res =
+                                                            app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.executeGraphqlPostRead(
+                                                                    uid, "groupInviteDetails", vars);
+                                                    if (!res.ok || res.json == null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.toBackendError(res));
+                                                        return;
+                                                    }
+                                                    org.json.JSONObject data = res.json.optJSONObject("data");
+                                                    org.json.JSONObject chat = data != null ? data.optJSONObject("chat_by_conversation_id") : null;
+                                                    org.json.JSONObject conv = chat != null ? chat.optJSONObject("conversation") : null;
+                                                    org.json.JSONObject d = conv != null ? conv.optJSONObject("get_group_invite_details") : null;
+                                                    if (d == null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                        app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.SERVER,
+                                                                        "invite_details_missing"));
+                                                        return;
+                                                    }
+                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.GroupInviteDetails out =
+                                                            new app.ra1nify.f4t.extension.twitter.backend.BackendTypes.GroupInviteDetails();
+                                                    out.ok = true;
+                                                    out.conversationId = d.optString("conversation_id", conversationId != null ? conversationId : "");
+                                                    out.token = d.optString("token", token != null ? token : "");
+                                                    out.groupName = d.optString("group_name", "");
+                                                    out.memberCount = d.optInt("member_count", 0);
+                                                    out.joinState = d.optString("join_state", "");
+                                                    out.welcomeMessage = d.optString("welcome_message", "");
+                                                    out.inviteUrl = d.optString("invite_url", "");
+                                                    out.groupAvatarUrl = d.optString("group_avatar_url", "");
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, out);
+                                                } catch (Throwable t) {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                            callback,
+                                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                                                    t.getMessage()));
+                                                }
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void requestToJoinGroup(
+                                    final String conversationId,
+                                    final String token,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.RedeemInviteResult> callback) {
+                                final long uid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.runBackground(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                try {
+                                                    org.json.JSONObject vars = new org.json.JSONObject();
+                                                    vars.put("conversation_id", conversationId != null ? conversationId : "");
+                                                    vars.put("token", token != null ? token : "");
+                                                    vars.put("action_signatures", org.json.JSONObject.NULL);
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.HttpJsonResult res =
+                                                            app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.executeGraphqlPost(
+                                                                    uid, "requestToJoinGroup", vars);
+                                                    if (!res.ok || res.json == null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.toBackendError(res));
+                                                        return;
+                                                    }
+                                                    org.json.JSONObject data = res.json.optJSONObject("data");
+                                                    org.json.JSONObject jr = data != null ? data.optJSONObject("xchat_request_join_group") : null;
+                                                    String errCode = jr != null ? jr.optString("error_code", "") : "missing_response";
+                                                    if ("null".equalsIgnoreCase(errCode)) errCode = "";
+                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.RedeemInviteResult out =
+                                                            new app.ra1nify.f4t.extension.twitter.backend.BackendTypes.RedeemInviteResult();
+                                                    out.conversationId = conversationId != null ? conversationId : "";
+                                                    out.errorCode = errCode;
+                                                    out.ok = jr != null && errCode.isEmpty();
+                                                    if (out.ok) {
+                                                        XChatBridge.triggerSync();
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, out);
+                                                    } else {
+                                                        out.error = errCode.isEmpty() ? "join_group_failed" : errCode;
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                        app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.SERVER,
+                                                                        out.error));
+                                                    }
+                                                } catch (Throwable t) {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                            callback,
+                                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                                                    t.getMessage()));
+                                                }
+                                            }
+                                        });
+                            }
+
+                            @Override
+                            public void redeemInviteLink(
+                                    final String inviteId,
+                                    final app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Callback<
+                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.RedeemInviteResult> callback) {
+                                final long uid = HarpyAccount.readActiveUserId(HarpyAccount.getAppContext());
+                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.runBackground(
+                                        new Runnable() {
+                                            @Override
+                                            public void run() {
+                                                try {
+                                                    org.json.JSONObject vars = new org.json.JSONObject();
+                                                    vars.put("invite_id", inviteId != null ? inviteId : "");
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.HttpJsonResult res =
+                                                            app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.executeGraphqlPost(
+                                                                    uid, "redeemXChatInviteLink", vars);
+                                                    if (!res.ok || res.json == null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.toBackendError(res));
+                                                        return;
+                                                    }
+                                                    org.json.JSONObject data = res.json.optJSONObject("data");
+                                                    org.json.JSONObject rr = data != null ? data.optJSONObject("xchat_redeem_invite_link") : null;
+                                                    if (rr == null) {
+                                                        app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                                callback,
+                                                                app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                        app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.SERVER,
+                                                                        "redeem_invite_failed"));
+                                                        return;
+                                                    }
+                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.RedeemInviteResult out =
+                                                            new app.ra1nify.f4t.extension.twitter.backend.BackendTypes.RedeemInviteResult();
+                                                    out.ok = true;
+                                                    out.conversationId = rr.optString("conversation_id", "");
+                                                    out.inviterUserId = rr.optString("inviter_user_id", "");
+                                                    XChatBridge.triggerSync();
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postSuccess(callback, out);
+                                                } catch (Throwable t) {
+                                                    app.ra1nify.f4t.extension.twitter.stock.StockHttpJsonEngine.postError(
+                                                            callback,
+                                                            app.ra1nify.f4t.extension.twitter.backend.BackendTypes.Error.of(
+                                                                    app.ra1nify.f4t.extension.twitter.backend.BackendTypes.ErrorKind.UNKNOWN,
+                                                                    t.getMessage()));
+                                                }
+                                            }
+                                        });
                             }
 
                             private XChatBridge.BoolCallback boolAdapter(

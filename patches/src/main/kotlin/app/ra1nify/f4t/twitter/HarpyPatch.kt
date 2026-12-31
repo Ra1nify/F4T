@@ -71,9 +71,16 @@ val harpyPatch = patch(
         val apolloTypes = findApolloOperationTypes()
         val graphqlSpec = installGraphqlApiCapture(apolloTypes.adapterTypes)
         val xchatSpec = installXChatHooks()
+        val attestationSpec = resolveAttestationSpec()
         val (createPostClassName, graphqlRepoClassName) =
             resolveComposeClassNames(apolloTypes.operationInterfaces)
-        installHostSpecAsset(createPostClassName, graphqlRepoClassName, graphqlSpec, xchatSpec)
+        installHostSpecAsset(
+            createPostClassName,
+            graphqlRepoClassName,
+            graphqlSpec,
+            xchatSpec,
+            attestationSpec,
+        )
         installIconResources()
         val stockSplashThemeName = installManifestIdentity()
         installShortcuts()
@@ -349,6 +356,9 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
     val bookmarkCollectionTweetDeleteDesc = findUniqueQueryClass("BookmarkCollectionTweetDelete", adapterTypes)
     val sendUrtFeedbackDesc = findUniqueQueryClass("SendUrtFeedback", adapterTypes)
     val dangerousLinkDomainsDesc = findUniqueQueryClass("GetDangerousLinkDomainsQuery", adapterTypes)
+    val groupInviteDetailsDesc = findUniqueQueryClass("GroupInviteDetailsQuery", adapterTypes)
+    val requestToJoinGroupDesc = findUniqueQueryClass("RequestToJoinGroupMutation", adapterTypes)
+    val redeemXChatInviteLinkDesc = findUniqueQueryClass("RedeemXChatInviteLinkMutation", adapterTypes)
     val articleEntitiesSliceDesc = findUniqueQueryClass("ArticleEntitiesSlice", adapterTypes)
     val articleCreateDraftDesc = findUniqueQueryClass("ArticleEntityCreateDraft", adapterTypes)
     val articleByIdDesc = findUniqueQueryClass("ArticleEntityResultByRestId", adapterTypes)
@@ -504,6 +514,9 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "bookmarkCollectionTweetDelete=${descriptorToClassName(bookmarkCollectionTweetDeleteDesc)}",
         "sendUrtFeedback=${descriptorToClassName(sendUrtFeedbackDesc)}",
         "dangerousLinkDomains=${descriptorToClassName(dangerousLinkDomainsDesc)}",
+        "groupInviteDetails=${descriptorToClassName(groupInviteDetailsDesc)}",
+        "requestToJoinGroup=${descriptorToClassName(requestToJoinGroupDesc)}",
+        "redeemXChatInviteLink=${descriptorToClassName(redeemXChatInviteLinkDesc)}",
     ).joinToString("|")
 
     val specKeys = packedSpec.split('|').map { it.substringBefore('=') }
@@ -552,6 +565,7 @@ private fun installGraphqlApiCapture(adapterTypes: Set<String>): String {
         "dislikePost", "undoDislikePost", "userProfileLive", "unsyncedDrafts",
         "notificationDetail", "pinnableTimelines", "pinnedTimelines", "updatePinnedTimelines",
         "bookmarkCollectionTweetDelete", "sendUrtFeedback", "dangerousLinkDomains",
+        "groupInviteDetails", "requestToJoinGroup", "redeemXChatInviteLink",
     )
     if (specKeys.size != specKeys.toSet().size || specKeys.toSet() != expectedKeys.toSet()) {
         throw PatchException(
@@ -725,7 +739,7 @@ private fun installXChatHooks(): String {
         classDef.type.startsWith("Lcom/x/dms/") &&
             classDef.methods.any { it.hasStrings("NoJuiceboxTokens on latest v") }
     }
-    // Keep syncKindEnumDesc patch-time only for resolving safetyNumberHandlerDesc.
+    // Reused both for resolving safetyNumberHandlerDesc and exported as userMetadataSyncType.
     val syncKindEnumDesc = findUniqueTypeClass("xchatSyncKindEnum") { classDef ->
         classDef.type.startsWith("Lcom/x/dms/job/") &&
             classDef.fields.any { it.name == "VerifiedUsers" } &&
@@ -999,6 +1013,45 @@ private fun installXChatHooks(): String {
             groupDescIfaceDesc in classDef.interfaces &&
             classDef.methods.any { it.hasStrings("Removed") }
     }
+    val convIdDesc = addMembersCtor.parameterTypes[2].toString()
+    val contentUriSourceDesc = findUniqueTypeClass("xchatContentUriSource") { classDef ->
+        classDef.type.startsWith("Lcom/x/network/") &&
+            classDef.methods.any { it.hasStrings("XWS-AndroidKmpSourceWrapper") }
+    }
+    val groupAvatarChangeDesc = findUniqueTypeClass("xchatGroupAvatarChange") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            classDef.methods.any { it.name == "toString" && it.hasStrings("NewAvatar(source=") }
+    }
+    val groupAvatarIfaceDesc = mutableClassDefByOrNull(groupAvatarChangeDesc)?.interfaces?.singleOrNull()
+        ?: throw PatchException("expected single interface on $groupAvatarChangeDesc")
+    val groupAvatarRemovedDesc = findUniqueTypeClass("xchatGroupAvatarRemoved") { classDef ->
+        classDef.type.startsWith("Lcom/x/dm/api/") &&
+            groupAvatarIfaceDesc in classDef.interfaces &&
+            classDef.methods.any { it.name == "toString" && it.hasStrings("Removed") }
+    }
+    val groupAdminSettingsLambdaDesc = findUniqueTypeClass("xchatGroupAdminSettingsLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.interfaces.contains("Lkotlin/jvm/functions/Function2;") &&
+            classDef.methods.any { method ->
+                method.name == "<init>" &&
+                    method.parameterTypes.size == 9 &&
+                    method.parameterTypes[0] == groupManagerDesc &&
+                    method.parameterTypes[1] == convIdDesc &&
+                    method.parameterTypes[2] == "Z" &&
+                    method.parameterTypes[3] == "Z" &&
+                    method.parameterTypes[4] == "Z" &&
+                    method.parameterTypes[5] == "Z" &&
+                    method.parameterTypes[6] == "Z" &&
+                    method.parameterTypes[7] == "Z" &&
+                    isContinuationType(method.parameterTypes[8])
+            }
+    }
+    val groupAdminRoleLambdaDesc = findUniqueTypeClass("xchatGroupAdminRoleLambda") { classDef ->
+        classDef.type.startsWith("Lcom/x/dms/") &&
+            classDef.superclass == "Lkotlin/coroutines/jvm/internal/SuspendLambda;" &&
+            classDef.methods.any { it.hasStrings("add_as_admin_failed") }
+    }
 
     val spec = listOf(
         "sendHandler=${descriptorToClassName(sendHandlerDesc)}",
@@ -1052,6 +1105,11 @@ private fun installXChatHooks(): String {
         "groupDescChange=${descriptorToClassName(groupDescChangeDesc)}",
         "groupTitleRemoved=${descriptorToClassName(groupTitleRemovedDesc)}",
         "groupDescRemoved=${descriptorToClassName(groupDescRemovedDesc)}",
+        "contentUriSource=${descriptorToClassName(contentUriSourceDesc)}",
+        "groupAvatarChange=${descriptorToClassName(groupAvatarChangeDesc)}",
+        "groupAvatarRemoved=${descriptorToClassName(groupAvatarRemovedDesc)}",
+        "groupAdminSettingsLambda=${descriptorToClassName(groupAdminSettingsLambdaDesc)}",
+        "groupAdminRoleLambda=${descriptorToClassName(groupAdminRoleLambdaDesc)}",
     ).joinToString("|")
     println("[twitter] XChat types resolved (${spec.split('|').size} entries)")
     return spec
@@ -1120,18 +1178,56 @@ private fun resolveComposeClassNames(operationInterfaces: Set<String>): Pair<Str
     return descriptorToClassName(createPostClassType) to descriptorToClassName(repoClassDesc)
 }
 
+/** Resolves hardware attestation interceptor, coordinator, and lifecycle methods structurally. */
+private fun resolveAttestationSpec(): String {
+    val interceptorDesc = findUniqueTypeClass("attestationInterceptor") { classDef ->
+        classDef.type.startsWith("Lcom/x/attestation/") &&
+            classDef.methods.any { it.hasStrings("X-Attest-Token") }
+    }
+    val coordinatorDesc = findUniqueTypeClass("attestationCoordinator") { classDef ->
+        classDef.type.startsWith("Lcom/x/attestation/") &&
+            classDef.methods.any { it.hasStrings("Attempt attestation") }
+    }
+    val coordinatorClass = mutableClassDefByOrNull(coordinatorDesc)
+        ?: throw PatchException("Attestation coordinator $coordinatorDesc vanished during scan")
+    val zeroArgVoidMethods = coordinatorClass.methods.filter { method ->
+        !AccessFlags.STATIC.isSet(method.accessFlags) &&
+            method.name != "<init>" &&
+            method.parameterTypes.isEmpty() &&
+            method.returnType == "V"
+    }
+    val startMethod = zeroArgVoidMethods.singleOrNull { it.hasStrings("Attempt attestation") }
+        ?: throw PatchException(
+            "expected single 0-arg void start method with \"Attempt attestation\" on $coordinatorDesc"
+        )
+    val resetMethod = zeroArgVoidMethods.singleOrNull { it.name != startMethod.name }
+        ?: throw PatchException(
+            "expected single 0-arg void reset method on $coordinatorDesc (found: ${zeroArgVoidMethods.map { it.name }})"
+        )
+    val spec = listOf(
+        "interceptor=${descriptorToClassName(interceptorDesc)}",
+        "coordinator=${descriptorToClassName(coordinatorDesc)}",
+        "startMethod=${startMethod.name}",
+        "resetMethod=${resetMethod.name}",
+    ).joinToString("|")
+    println("[twitter] Attestation types resolved: $spec")
+    return spec
+}
+
 /** Writes all patch-time resolved obfuscated class specs into assets/harpy_host_spec.txt. */
 private fun installHostSpecAsset(
     createPostClassName: String,
     graphqlRepoClassName: String,
     graphqlSpec: String,
     xchatSpec: String,
+    attestationSpec: String,
 ) {
     val entries = listOf(
         "createPost" to createPostClassName,
         "graphqlRepo" to graphqlRepoClassName,
         "graphql" to graphqlSpec,
         "xchat" to xchatSpec,
+        "attestation" to attestationSpec,
     )
     for ((key, value) in entries) {
         if (value.isBlank() || value.contains('\n') || value.contains('\r')) {

@@ -592,6 +592,10 @@ public final class StockHttpJsonEngine {
                 }
             }
             boolean ok = code >= 200 && code < 300 && parseErr == null;
+            if (code == 999) {
+                String snippet = raw != null && raw.length() > 300 ? raw.substring(0, 300) : raw;
+                Log.w(TAG, "host interceptor HTTP 999 url=" + url + " body=" + snippet);
+            }
             String err = ok ? null : (parseErr != null ? parseErr : ("HTTP " + code));
             HttpJsonResult result = new HttpJsonResult(code, ok, parsed, raw, err,
                     elapsed(startMs), url);

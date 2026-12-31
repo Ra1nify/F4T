@@ -427,4 +427,27 @@ public final class BackendTypes {
             this.host = host != null ? host : "";
         }
     }
+
+    /** Preview metadata returned by GroupInviteDetailsQuery. */
+    public static final class GroupInviteDetails {
+        public String conversationId = "";
+        public String token = "";
+        public String groupName = "";
+        public int memberCount;
+        public String joinState = "";
+        public String welcomeMessage = "";
+        public String inviteUrl = "";
+        public String groupAvatarUrl = "";
+        public boolean ok;
+        public String error = "";
+    }
+
+    /** Result of RequestToJoinGroupMutation or RedeemXChatInviteLinkMutation. */
+    public static final class RedeemInviteResult {
+        public boolean ok;
+        public String conversationId = "";
+        public String inviterUserId = "";
+        public String errorCode = "";
+        public String error = "";
+    }
 }

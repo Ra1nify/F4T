@@ -890,5 +890,73 @@ public final class BackendServices {
                         BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
             }
         }
+
+        /** Updates or removes the E2EE group avatar via host XChat q8.q (o1 = l1 / n1.a). */
+        default void updateGroupAvatar(android.content.Context context,
+                                       String conversationId,
+                                       android.net.Uri avatarUri,
+                                       boolean remove,
+                                       BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Updates E2EE group admin permission flags (host XChat m8 SuspendLambda). */
+        default void updateGroupAdminSettings(String conversationId,
+                                              boolean addMembers,
+                                              boolean editGroupInfo,
+                                              boolean sendMessages,
+                                              boolean startGroupCall,
+                                              boolean disappearingMessages,
+                                              boolean blockScreenshots,
+                                              BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Promotes or demotes a group member admin (host XChat q6 byte 0/1). */
+        default void setGroupMemberAdmin(String conversationId,
+                                         String targetUserId,
+                                         boolean grantAdmin,
+                                         BackendTypes.Callback<Boolean> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Fetches group invite metadata preview (GroupInviteDetailsQuery). */
+        default void fetchGroupInviteDetails(
+                String conversationId, String token,
+                BackendTypes.Callback<BackendTypes.GroupInviteDetails> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Joins or requests to join a group via invite token (RequestToJoinGroupMutation). */
+        default void requestToJoinGroup(
+                String conversationId, String token,
+                BackendTypes.Callback<BackendTypes.RedeemInviteResult> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
+
+        /** Redeems a 1:1 XChat invite link (RedeemXChatInviteLinkMutation). */
+        default void redeemInviteLink(
+                String inviteId,
+                BackendTypes.Callback<BackendTypes.RedeemInviteResult> callback) {
+            if (callback != null) {
+                callback.onError(BackendTypes.Error.of(
+                        BackendTypes.ErrorKind.UNKNOWN, "unimplemented"));
+            }
+        }
     }
 }

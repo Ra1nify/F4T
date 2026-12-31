@@ -182,7 +182,7 @@ final class StockLoginClient {
                 if (!isCurrentGeneration(generation)) return;
                 HarpyLoginTransport.ensureOAuth2BearerGrant(callFactory);
                 ensureGuestToken(false);
-                HarpyLoginTransport.primeHardwareAttestation(callFactory);
+                HarpyLoginTransport.primeAndAwaitHardwareAttestation(callFactory, 3000L);
                 try {
                     JSONObject payload = new JSONObject();
                     payload.put("flow_name", "login");
@@ -405,6 +405,17 @@ final class StockLoginClient {
         }
         Log.i(TAG, "login task http=" + res.code + " ok=" + res.ok);
         if (!res.ok) {
+            int apiCode = extractErrorCode(res);
+            if (allowGuestRefreshForAuth && ((res.code == 401 && apiCode == 348)
+                    || (res.code == 403 && apiCode == 239))) {
+                Log.i(TAG, "login task attestation rejected code=" + res.code
+                        + " apiCode=" + apiCode + "; refreshing attestation");
+                HarpyLoginTransport.refreshHardwareAttestation(callFactory);
+                if (isCurrentGeneration(generation)) {
+                    executePayload(payload, false, generation);
+                }
+                return;
+            }
             if (allowGuestRefreshForAuth && (res.code == 401 || res.code == 403)) {
                 Log.i(TAG, "login task auth rejected; refreshing guest token");
                 ensureGuestToken(true);
@@ -1445,6 +1456,16 @@ final class StockLoginClient {
             if (v != null && !v.trim().isEmpty()) return v.trim();
         }
         return "";
+    }
+
+    private static int extractErrorCode(HarpyLoginTransport.HttpResult res) {
+        if (res == null || res.json == null) return 0;
+        JSONArray errors = res.json.optJSONArray("errors");
+        if (errors != null && errors.length() > 0) {
+            JSONObject first = errors.optJSONObject(0);
+            if (first != null) return first.optInt("code", 0);
+        }
+        return res.json.optInt("code", 0);
     }
 
     private static String extractErrorMessage(HarpyLoginTransport.HttpResult res) {

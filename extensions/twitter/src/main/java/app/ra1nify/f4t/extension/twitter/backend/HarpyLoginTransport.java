@@ -46,6 +46,12 @@ public final class HarpyLoginTransport {
 
         /** Best-effort trigger for logged-out hardware attestation before login starts. */
         void primeHardwareAttestation(Object callFactory);
+
+        /** Triggers logged-out hardware attestation and waits briefly for a cached token. */
+        String primeAndAwaitHardwareAttestation(Object callFactory, long maxWaitMs);
+
+        /** Clears cached attestation token and triggers fresh generation (used on 401/348 or 403/239). */
+        String refreshHardwareAttestation(Object callFactory);
     }
 
     private static volatile Impl impl;
@@ -132,6 +138,26 @@ public final class HarpyLoginTransport {
         try {
             current.primeHardwareAttestation(callFactory);
         } catch (Throwable ignored) {
+        }
+    }
+
+    public static String primeAndAwaitHardwareAttestation(Object callFactory, long maxWaitMs) {
+        Impl current = getImpl();
+        if (current == null) return null;
+        try {
+            return current.primeAndAwaitHardwareAttestation(callFactory, maxWaitMs);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static String refreshHardwareAttestation(Object callFactory) {
+        Impl current = getImpl();
+        if (current == null) return null;
+        try {
+            return current.refreshHardwareAttestation(callFactory);
+        } catch (Throwable ignored) {
+            return null;
         }
     }
 }

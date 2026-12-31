@@ -65,6 +65,7 @@ final class ConversationInfoPage implements HarpyPage {
     private static final String MESSAGES_BASE_URL = "https://x.com/messages/";
     private static final String REPORT_BASE_URL =
             "https://x.com/i/safety/report_story?source=dm&conversation_id=";
+    private static final int REQ_PICK_GROUP_AVATAR = 4921;
 
     private final Activity activity;
     private final Host host;
@@ -154,6 +155,54 @@ final class ConversationInfoPage implements HarpyPage {
             headerTitle.setTextColor(theme.text);
         }
         renderBody();
+    }
+
+    @Override
+    public void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        if (requestCode != REQ_PICK_GROUP_AVATAR
+                || resultCode != Activity.RESULT_OK
+                || data == null || data.getData() == null || destroyed) {
+            return;
+        }
+        final Uri uri = data.getData();
+        try {
+            int flags = data.getFlags() & android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            if (flags != 0) {
+                activity.getContentResolver().takePersistableUriPermission(uri, flags);
+            }
+        } catch (Throwable ignored) {
+        }
+        HarpyToast.show(activity, theme,
+                HarpyI18n.t("dm.group_avatar_updating", "updating group photo..."), false);
+        HarpyBackend.get().dm().updateGroupAvatar(activity, convId, uri, false,
+                new BackendTypes.Callback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean ok) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (destroyed) return;
+                                HarpyToast.show(activity, theme,
+                                        HarpyI18n.t("dm.group_avatar_updated",
+                                                "group photo updated"), false);
+                                HarpyBackend.get().dm().refresh(activity);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(BackendTypes.Error err) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (destroyed) return;
+                                HarpyToast.show(activity, theme,
+                                        HarpyI18n.t("dm.group_avatar_failed",
+                                                "failed to update group photo"), true);
+                            }
+                        });
+                    }
+                });
     }
 
     @Override
@@ -1025,6 +1074,20 @@ final class ConversationInfoPage implements HarpyPage {
                 pRow.addView(pTexts, ptlp);
                 if (p.userId > 0L && !p.isSelf) {
                     final Participant target = p;
+                    ImageView adminBtn = HarpyIcons.create(activity, HarpyIcons.Icon.SHIELD,
+                            dp(16), theme.subtext);
+                    adminBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
+                    adminBtn.setBackground(HarpyButtons.transparentRipple(activity, theme, 16));
+                    HarpyA11y.button(adminBtn,
+                            HarpyI18n.t("dm.admin_role_action", "admin role"));
+                    adminBtn.setOnClickListener(new View.OnClickListener() {
+                        @Override
+                        public void onClick(View v) {
+                            showMemberAdminDialog(target);
+                        }
+                    });
+                    pRow.addView(adminBtn, new LinearLayout.LayoutParams(dp(34), dp(34)));
+
                     ImageView removeBtn = HarpyIcons.create(activity, HarpyIcons.Icon.CLOSE,
                             dp(18), theme.subtext);
                     removeBtn.setPadding(dp(8), dp(8), dp(8), dp(8));
@@ -1055,6 +1118,28 @@ final class ConversationInfoPage implements HarpyPage {
                         showEditGroupInfoDialog();
                     }
                 }), topMargin(dp(4)));
+
+        card.addView(buildActionRow(HarpyIcons.Icon.PHOTO,
+                HarpyI18n.t("dm.group_avatar_title", "group photo"),
+                HarpyI18n.t("dm.group_avatar_desc", "change or remove group photo"),
+                theme.text,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showGroupAvatarDialog();
+                    }
+                }));
+
+        card.addView(buildActionRow(HarpyIcons.Icon.LOCK,
+                HarpyI18n.t("dm.admin_settings", "admin permissions"),
+                HarpyI18n.t("dm.admin_settings_desc", "control member permissions"),
+                theme.text,
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        showGroupAdminSettingsDialog();
+                    }
+                }));
 
         card.addView(buildActionRow(HarpyIcons.Icon.PLUS,
                 HarpyI18n.t("dm.add_participants", "add participants"),
@@ -1261,6 +1346,209 @@ final class ConversationInfoPage implements HarpyPage {
         tlp.leftMargin = dp(12);
         row.addView(texts, tlp);
         return row;
+    }
+
+    private void showGroupAvatarDialog() {
+        new HarpyDialog.Builder(activity, theme)
+                .title(HarpyI18n.t("dm.group_avatar_title", "group photo"))
+                .negativeButton(HarpyI18n.t("dm.group_avatar_remove", "remove photo"),
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                HarpyBackend.get().dm().updateGroupAvatar(
+                                        activity, convId, null, true,
+                                        new BackendTypes.Callback<Boolean>() {
+                                            @Override
+                                            public void onSuccess(Boolean ok) {
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        if (destroyed) return;
+                                                        HarpyToast.show(activity, theme,
+                                                                HarpyI18n.t("dm.group_avatar_removed",
+                                                                        "group photo removed"),
+                                                                false);
+                                                        HarpyBackend.get().dm().refresh(activity);
+                                                    }
+                                                });
+                                            }
+
+                                            @Override
+                                            public void onError(BackendTypes.Error err) {
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        if (destroyed) return;
+                                                        HarpyToast.show(activity, theme,
+                                                                HarpyI18n.t("dm.group_avatar_failed",
+                                                                        "failed to update group photo"),
+                                                                true);
+                                                    }
+                                                });
+                                            }
+                                        });
+                            }
+                        })
+                .positiveButton(HarpyI18n.t("dm.group_avatar_pick", "choose photo"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                try {
+                                    android.content.Intent intent = new android.content.Intent(
+                                            android.content.Intent.ACTION_OPEN_DOCUMENT);
+                                    intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                                    intent.setType("image/*");
+                                    intent.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                    activity.startActivityForResult(intent, REQ_PICK_GROUP_AVATAR);
+                                } catch (Throwable t) {
+                                    HarpyToast.show(activity, theme,
+                                            HarpyI18n.t("dm.group_avatar_failed",
+                                                    "failed to update group photo"), true);
+                                }
+                            }
+                        })
+                .show();
+    }
+
+    private void showGroupAdminSettingsDialog() {
+        final int mask = DmLocalPrefs.getAdminPermMask(activity, convId);
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        String[] labels = new String[]{
+                HarpyI18n.t("dm.admin_perm_add_members", "only admins can add members"),
+                HarpyI18n.t("dm.admin_perm_edit_info", "only admins can edit group info"),
+                HarpyI18n.t("dm.admin_perm_send_messages", "only admins can send messages"),
+                HarpyI18n.t("dm.admin_perm_start_call", "only admins can start group calls"),
+                HarpyI18n.t("dm.admin_perm_disappearing", "only admins can change disappearing timer"),
+                HarpyI18n.t("dm.admin_perm_block_screenshots", "block screenshots")
+        };
+        final android.widget.CheckBox[] boxes = new android.widget.CheckBox[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            android.widget.CheckBox cb = new android.widget.CheckBox(activity);
+            cb.setText(labels[i]);
+            cb.setTextColor(theme.text);
+            cb.setTextSize(14);
+            cb.setTypeface(Fonts.openSans(activity, false));
+            cb.setChecked((mask & (1 << i)) != 0);
+            cb.setPadding(dp(4), dp(6), dp(4), dp(6));
+            boxes[i] = cb;
+            box.addView(cb, new LinearLayout.LayoutParams(-1, -2));
+        }
+        new HarpyDialog.Builder(activity, theme)
+                .title(HarpyI18n.t("dm.admin_settings", "admin permissions"))
+                .view(box)
+                .negativeButton(HarpyI18n.t("common.cancel", "cancel"), null)
+                .positiveButton(HarpyI18n.t("common.save", "save"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                final boolean addMembers = boxes[0].isChecked();
+                                final boolean editInfo = boxes[1].isChecked();
+                                final boolean sendMsgs = boxes[2].isChecked();
+                                final boolean startCall = boxes[3].isChecked();
+                                final boolean disappearing = boxes[4].isChecked();
+                                final boolean blockShots = boxes[5].isChecked();
+                                final int newMask = (addMembers ? 1 : 0)
+                                        | (editInfo ? 2 : 0)
+                                        | (sendMsgs ? 4 : 0)
+                                        | (startCall ? 8 : 0)
+                                        | (disappearing ? 16 : 0)
+                                        | (blockShots ? 32 : 0);
+                                HarpyBackend.get().dm().updateGroupAdminSettings(
+                                        convId, addMembers, editInfo, sendMsgs,
+                                        startCall, disappearing, blockShots,
+                                        new BackendTypes.Callback<Boolean>() {
+                                            @Override
+                                            public void onSuccess(Boolean ok) {
+                                                DmLocalPrefs.setAdminPermMask(
+                                                        activity, convId, newMask);
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        if (destroyed) return;
+                                                        HarpyToast.show(activity, theme,
+                                                                HarpyI18n.t("dm.admin_settings_saved",
+                                                                        "admin permissions saved"),
+                                                                false);
+                                                    }
+                                                });
+                                            }
+
+                                            @Override
+                                            public void onError(BackendTypes.Error err) {
+                                                activity.runOnUiThread(new Runnable() {
+                                                    @Override
+                                                    public void run() {
+                                                        if (destroyed) return;
+                                                        HarpyToast.show(activity, theme,
+                                                                HarpyI18n.t("dm.admin_settings_failed",
+                                                                        "failed to save admin permissions"),
+                                                                true);
+                                                    }
+                                                });
+                                            }
+                                        });
+                            }
+                        })
+                .show();
+    }
+
+    private void showMemberAdminDialog(final Participant target) {
+        String display = !target.handle.isEmpty() ? "@" + target.handle
+                : (!target.name.isEmpty() ? target.name : String.valueOf(target.userId));
+        new HarpyDialog.Builder(activity, theme)
+                .title(HarpyI18n.t("dm.admin_role_action", "admin role"))
+                .message(display)
+                .negativeButton(HarpyI18n.t("dm.admin_remove", "remove admin"),
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                applyMemberAdmin(target, false);
+                            }
+                        })
+                .positiveButton(HarpyI18n.t("dm.admin_grant", "make admin"), false,
+                        new View.OnClickListener() {
+                            @Override
+                            public void onClick(View v) {
+                                applyMemberAdmin(target, true);
+                            }
+                        })
+                .show();
+    }
+
+    private void applyMemberAdmin(Participant target, final boolean grant) {
+        HarpyBackend.get().dm().setGroupMemberAdmin(
+                convId, String.valueOf(target.userId), grant,
+                new BackendTypes.Callback<Boolean>() {
+                    @Override
+                    public void onSuccess(Boolean ok) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (destroyed) return;
+                                HarpyToast.show(activity, theme,
+                                        grant
+                                                ? HarpyI18n.t("dm.admin_granted", "promoted to admin")
+                                                : HarpyI18n.t("dm.admin_removed", "admin removed"),
+                                        false);
+                                HarpyBackend.get().dm().refresh(activity);
+                            }
+                        });
+                    }
+
+                    @Override
+                    public void onError(BackendTypes.Error err) {
+                        activity.runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (destroyed) return;
+                                HarpyToast.show(activity, theme,
+                                        HarpyI18n.t("dm.admin_role_failed",
+                                                "failed to update admin role"), true);
+                            }
+                        });
+                    }
+                });
     }
 
     private void showEditGroupInfoDialog() {

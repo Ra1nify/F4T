@@ -56,6 +56,16 @@ public final class StockLoginTransport implements HarpyLoginTransport.Impl {
         StockLoginAuth.primeHardwareAttestation(callFactory);
     }
 
+    @Override
+    public String primeAndAwaitHardwareAttestation(Object callFactory, long maxWaitMs) {
+        return StockLoginAuth.primeAndAwaitHardwareAttestation(callFactory, maxWaitMs);
+    }
+
+    @Override
+    public String refreshHardwareAttestation(Object callFactory) {
+        return StockLoginAuth.refreshHardwareAttestation(callFactory);
+    }
+
     private static HarpyLoginTransport.HttpResult convert(
             StockHttpJsonEngine.HttpJsonResult res) {
         if (res == null) {

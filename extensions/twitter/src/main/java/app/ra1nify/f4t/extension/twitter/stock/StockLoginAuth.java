@@ -26,8 +26,32 @@ public final class StockLoginAuth {
     private static volatile Object cachedAttestationService;
     private static volatile Object cachedAttestationCoordinator;
     private static volatile Object cachedAttestationAccount;
+    private static volatile String attestationInterceptorClass = "com.x.attestation.d";
+    private static volatile String attestationCoordinatorClass = "com.x.attestation.t0";
+    private static volatile String attestationStartMethod = "b";
+    private static volatile String attestationResetMethod = "c";
 
     private StockLoginAuth() {
+    }
+
+    public static void registerAttestationSpec(String packedSpec) {
+        if (packedSpec == null || packedSpec.isEmpty()) return;
+        String[] parts = packedSpec.split("\\|");
+        for (String part : parts) {
+            int eq = part.indexOf('=');
+            if (eq <= 0 || eq >= part.length() - 1) continue;
+            String k = part.substring(0, eq).trim();
+            String v = part.substring(eq + 1).trim();
+            if (v.isEmpty()) continue;
+            if ("interceptor".equals(k)) attestationInterceptorClass = v;
+            else if ("coordinator".equals(k)) attestationCoordinatorClass = v;
+            else if ("startMethod".equals(k)) attestationStartMethod = v;
+            else if ("resetMethod".equals(k)) attestationResetMethod = v;
+        }
+        Log.i(TAG, "attestation spec registered interceptor=" + attestationInterceptorClass
+                + " coordinator=" + attestationCoordinatorClass
+                + " start=" + attestationStartMethod
+                + " reset=" + attestationResetMethod);
     }
 
     public static void setAppContext(Context context) {
@@ -99,43 +123,117 @@ public final class StockLoginAuth {
     }
 
     /**
-     * Best-effort trigger for logged-out hardware attestation (com.x.attestation.t0.b())
-     * discovered via com.x.attestation.d inside the callFactory interceptor chain.
+     * Best-effort trigger for logged-out hardware attestation (coordinator.startMethod())
+     * discovered via the attestation interceptor inside the callFactory interceptor chain.
      */
     public static void primeHardwareAttestation(Object callFactory) {
         if (callFactory == null) callFactory = resolveCallFactory();
         if (callFactory == null) return;
         try {
-            Object interceptor = findInterceptorByClassName(callFactory, "com.x.attestation.d");
+            Object interceptor = findInterceptorByClassName(callFactory, attestationInterceptorClass);
             if (interceptor == null) return;
-            Object t0 = null;
-            for (Field f : interceptor.getClass().getDeclaredFields()) {
-                if (Modifier.isStatic(f.getModifiers())) continue;
-                f.setAccessible(true);
-                Object val = f.get(interceptor);
-                if (val == null) continue;
-                if (!"dev.zacsweers.metro.internal.e".equals(val.getClass().getName())) {
-                    continue;
-                }
-                Object resolved = resolveMetroProvider(val);
-                if (resolved != null
-                        && "com.x.attestation.t0".equals(resolved.getClass().getName())) {
-                    t0 = resolved;
-                    break;
-                }
-            }
-            if (t0 == null) return;
-            // Respect t0.c.g() (disabled), t0.w (unattestable chain), and t0.s >= 5 (max retries).
-            if (isAttestationDisabled(t0)) return;
-            if (readBooleanField(t0, "w")) return;
-            if (readIntField(t0, "s") >= 5) return;
-            Method start = t0.getClass().getDeclaredMethod("b");
+            Object coordinator = resolveCoordinatorFromInterceptor(interceptor);
+            if (coordinator == null) return;
+            // Respect disabled flag, unattestable chain flag (w), and max retries (s >= 5).
+            if (isAttestationDisabled(coordinator)) return;
+            if (readBooleanField(coordinator, "w")) return;
+            if (readIntField(coordinator, "s") >= 5) return;
+            Method start = coordinator.getClass().getDeclaredMethod(attestationStartMethod);
             start.setAccessible(true);
-            start.invoke(t0);
-            Log.i(TAG, "hardware attestation primed via t0.b()");
+            start.invoke(coordinator);
+            Log.i(TAG, "hardware attestation primed via "
+                    + coordinator.getClass().getName() + "." + attestationStartMethod + "()");
         } catch (Throwable t) {
             Log.w(TAG, "primeHardwareAttestation failed", t);
         }
+    }
+
+    /**
+     * Triggers logged-out hardware attestation and polls briefly (up to maxWaitMs)
+     * so the initial /1.1/onboarding/task.json request carries X-Attest-Token when available.
+     */
+    public static String primeAndAwaitHardwareAttestation(Object callFactory, long maxWaitMs) {
+        if (callFactory == null) callFactory = resolveCallFactory();
+        if (callFactory == null) return null;
+        ensureAttestationHandle();
+        Object service = cachedAttestationService;
+        Object account = cachedAttestationAccount;
+        if (service != null && account != null) {
+            String cached = invokeAttestationTokenLookup(service, account);
+            if (cached != null && !cached.trim().isEmpty()) {
+                return cached.trim();
+            }
+        }
+        primeHardwareAttestation(callFactory);
+        if (service == null || account == null || maxWaitMs <= 0L) return null;
+        long deadline = System.currentTimeMillis() + Math.min(maxWaitMs, 10000L);
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                Thread.sleep(250L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            String token = invokeAttestationTokenLookup(service, account);
+            if (token != null && !token.trim().isEmpty()) {
+                Log.i(TAG, "hardware attestation token ready before initial login request");
+                return token.trim();
+            }
+        }
+        return null;
+    }
+
+    /** Clears cached attestation token and triggers fresh generation (matches stock d1 retry). */
+    public static String refreshHardwareAttestation(Object callFactory) {
+        if (callFactory == null) callFactory = resolveCallFactory();
+        if (callFactory == null) return null;
+        ensureAttestationHandle();
+        Object service = cachedAttestationService;
+        Object account = cachedAttestationAccount;
+        if (service == null || account == null) {
+            Log.w(TAG, "host attestation store unavailable for refresh");
+            return null;
+        }
+        requestHostAttestationToken(service, account);
+        for (int i = 0; i < 20; i++) {
+            try {
+                Thread.sleep(500L);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            String token = invokeAttestationTokenLookup(service, account);
+            if (token != null && !token.trim().isEmpty()) {
+                Log.i(TAG, "host attestation token refreshed");
+                return token.trim();
+            }
+        }
+        Log.w(TAG, "host attestation token refresh timed out");
+        return null;
+    }
+
+    private static Object resolveCoordinatorFromInterceptor(Object interceptor) {
+        if (interceptor == null) return null;
+        for (Field f : interceptor.getClass().getDeclaredFields()) {
+            if (Modifier.isStatic(f.getModifiers())) continue;
+            try {
+                f.setAccessible(true);
+                Object val = f.get(interceptor);
+                if (val == null) continue;
+                if (attestationCoordinatorClass.equals(val.getClass().getName())) {
+                    return val;
+                }
+                if ("dev.zacsweers.metro.internal.e".equals(val.getClass().getName())) {
+                    Object resolved = resolveMetroProvider(val);
+                    if (resolved != null
+                            && attestationCoordinatorClass.equals(resolved.getClass().getName())) {
+                        return resolved;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return null;
     }
 
     private static boolean isAttestationDisabled(Object t0) {
@@ -359,7 +457,7 @@ public final class StockLoginAuth {
         Object account = null;
         try {
             Object dInterceptor = findInterceptorByClassName(
-                    cachedCallFactory, "com.x.attestation.d");
+                    cachedCallFactory, attestationInterceptorClass);
             if (dInterceptor != null) {
                 for (Class<?> c = dInterceptor.getClass(); c != null && c != Object.class;
                      c = c.getSuperclass()) {
@@ -369,11 +467,21 @@ public final class StockLoginAuth {
                         Object val = f.get(dInterceptor);
                         if (val == null) continue;
                         String cn = val.getClass().getName();
-                        if (service == null && (cn.equals("com.x.attestation.b")
-                                || implementsInterface(val.getClass(), "com.x.attestation.a"))) {
+                        if (service == null && cn.startsWith("com.x.attestation.")
+                                && isAttestationStore(val.getClass())) {
                             service = val;
-                        } else if (account == null && cn.equals("com.x.models.jh")) {
+                        } else if (account == null && cn.startsWith("com.x.models.")) {
                             account = val;
+                        } else if (coordinator == null
+                                && attestationCoordinatorClass.equals(cn)) {
+                            coordinator = val;
+                        } else if (coordinator == null
+                                && "dev.zacsweers.metro.internal.e".equals(cn)) {
+                            Object resolved = resolveMetroProvider(val);
+                            if (resolved != null
+                                    && attestationCoordinatorClass.equals(resolved.getClass().getName())) {
+                                coordinator = resolved;
+                            }
                         }
                     }
                 }
@@ -404,10 +512,11 @@ public final class StockLoginAuth {
                         }
                         if (value == null) continue;
                         String cn = value.getClass().getName();
-                        if (service == null && (cn.equals("com.x.attestation.b")
-                                || implementsInterface(value.getClass(), "com.x.attestation.a"))) {
+                        if (service == null && cn.startsWith("com.x.attestation.")
+                                && isAttestationStore(value.getClass())) {
                             service = value;
-                        } else if (coordinator == null && cn.equals("com.x.attestation.h0")) {
+                        } else if (coordinator == null
+                                && attestationCoordinatorClass.equals(cn)) {
                             coordinator = value;
                         }
                     }
@@ -418,10 +527,10 @@ public final class StockLoginAuth {
         }
 
         if (account == null && coordinator != null) {
-            account = findFieldValueByTypeName(coordinator, "com.x.models.jh");
+            account = findAccountIdField(coordinator, service);
         }
         if (account == null && graph != null) {
-            account = findFieldValueByTypeName(graph, "com.x.models.jh");
+            account = findAccountIdField(graph, service);
         }
         out[0] = service;
         out[1] = coordinator;
@@ -481,10 +590,11 @@ public final class StockLoginAuth {
                     return;
                 }
                 try {
-                    // Stock coordinator: b() resets state, a() starts generation.
-                    invokeNoArgVoid(coordinator, "b");
-                    invokeNoArgVoid(coordinator, "a");
-                    Log.i(TAG, "host attestation generation requested");
+                    // Stock 12.53 coordinator (t0): resetMethod (c) cancels/resets, startMethod (b) starts.
+                    invokeNoArgVoid(coordinator, attestationResetMethod);
+                    invokeNoArgVoid(coordinator, attestationStartMethod);
+                    Log.i(TAG, "host attestation generation requested ("
+                            + attestationResetMethod + " -> " + attestationStartMethod + ")");
                 } catch (Throwable t) {
                     Log.w(TAG, "attestation start failed", t);
                 }
@@ -548,6 +658,64 @@ public final class StockLoginAuth {
         } catch (InterruptedException ignored) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private static boolean isAttestationStore(Class<?> cls) {
+        if (cls == null) return false;
+        boolean hasLookup = false;
+        boolean hasClear = false;
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            for (Method m : c.getDeclaredMethods()) {
+                if (Modifier.isStatic(m.getModifiers())) continue;
+                Class<?>[] params = m.getParameterTypes();
+                if (params.length != 1 || !params[0].getName().startsWith("com.x.models.")) continue;
+                Class<?> ret = m.getReturnType();
+                if (ret == void.class) {
+                    hasClear = true;
+                } else if (ret.getName().startsWith("com.x.attestation.")
+                        && firstStringFieldName(ret) != null) {
+                    hasLookup = true;
+                }
+            }
+        }
+        return hasLookup && hasClear;
+    }
+
+    private static Object findAccountIdField(Object obj, Object service) {
+        if (obj == null) return null;
+        Class<?> expectedType = null;
+        if (service != null) {
+            for (Class<?> c = service.getClass(); c != null && c != Object.class && expectedType == null;
+                 c = c.getSuperclass()) {
+                for (Method m : c.getDeclaredMethods()) {
+                    if (Modifier.isStatic(m.getModifiers())) continue;
+                    Class<?>[] params = m.getParameterTypes();
+                    if (params.length == 1 && params[0].getName().startsWith("com.x.models.")) {
+                        expectedType = params[0];
+                        break;
+                    }
+                }
+            }
+        }
+        try {
+            for (Class<?> c = obj.getClass(); c != null && c != Object.class;
+                 c = c.getSuperclass()) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (Modifier.isStatic(f.getModifiers())) continue;
+                    Class<?> ft = f.getType();
+                    if (expectedType != null) {
+                        if (!expectedType.isAssignableFrom(ft)) continue;
+                    } else if (!ft.getName().startsWith("com.x.models.")) {
+                        continue;
+                    }
+                    f.setAccessible(true);
+                    Object value = f.get(obj);
+                    if (value != null) return value;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
     }
 
     private static Object findFieldValueByTypeName(Object obj, String typeName) {
