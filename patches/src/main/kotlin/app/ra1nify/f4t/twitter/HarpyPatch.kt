@@ -1232,6 +1232,22 @@ private val FONT_FILES = listOf(
 private val I18N_FILES = listOf(
     "en-US.json",
     "zh-CN.json",
+    "zh-TW.json",
+    "zh-HK.json",
+    "ja.json",
+    "ko.json",
+    "es.json",
+    "pt-BR.json",
+    "ru.json",
+    "de.json",
+    "fr.json",
+    "id.json",
+    "tr.json",
+    "vi.json",
+    "th.json",
+    "pl.json",
+    "it.json",
+    "uk.json",
 )
 
 private const val LOGO_SOURCE_NAME = "harpy_icon_foreground_xxxhdpi.png"

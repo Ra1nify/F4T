@@ -450,6 +450,8 @@ public final class HarpyActivity extends Activity
 
         rootView = new FrameLayout(this);
         rootView.setBackground(backgroundDrawable());
+        HarpyI18n.applyLayoutDirection(getWindow() != null ? getWindow().getDecorView() : null);
+        HarpyI18n.applyLayoutDirection(rootView);
 
         int statusBarHeight = resourceDimen("status_bar_height");
         statusBarHeightPx = statusBarHeight;
@@ -1237,6 +1239,9 @@ public final class HarpyActivity extends Activity
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (newConfig == null || isFinishing() || isDestroyed()) return;
+        HarpyI18n.init(this, appLanguage);
+        HarpyI18n.applyLayoutDirection(getWindow() != null ? getWindow().getDecorView() : null);
+        HarpyI18n.applyLayoutDirection(rootView);
         int statusBarHeight = resourceDimen("status_bar_height");
         int navBarHeight = resourceDimen("navigation_bar_height");
         statusBarHeightPx = statusBarHeight;
@@ -1852,9 +1857,10 @@ public final class HarpyActivity extends Activity
 
         oldView.animate().cancel();
         final PathInterpolator easing = new PathInterpolator(0.2f, 0f, 0f, 1f);
+        float rtlSign = HarpyI18n.isRtl() ? -1f : 1f;
         if (kind == TRANSITION_POP) {
             primaryHost.addView(nextView, 0, new FrameLayout.LayoutParams(-1, -1));
-            nextView.setTranslationX(-hostWidth * 0.05f);
+            nextView.setTranslationX(-hostWidth * 0.05f * rtlSign);
             nextView.setAlpha(0.85f);
             nextView.animate()
                     .translationX(0f)
@@ -1863,7 +1869,7 @@ public final class HarpyActivity extends Activity
                     .setInterpolator(easing)
                     .start();
             oldView.animate()
-                    .translationX(hostWidth * 0.20f)
+                    .translationX(hostWidth * 0.20f * rtlSign)
                     .alpha(0f)
                     .setDuration(180)
                     .setInterpolator(easing)
@@ -1883,7 +1889,7 @@ public final class HarpyActivity extends Activity
 
         primaryHost.addView(nextView, new FrameLayout.LayoutParams(-1, -1));
         if (kind == TRANSITION_PUSH) {
-            nextView.setTranslationX(hostWidth * 0.16f);
+            nextView.setTranslationX(hostWidth * 0.16f * rtlSign);
             nextView.setAlpha(0f);
             nextView.animate()
                     .translationX(0f)
@@ -1892,7 +1898,7 @@ public final class HarpyActivity extends Activity
                     .setInterpolator(easing)
                     .start();
             oldView.animate()
-                    .translationX(-hostWidth * 0.05f)
+                    .translationX(-hostWidth * 0.05f * rtlSign)
                     .alpha(0f)
                     .setDuration(160)
                     .setInterpolator(easing)
@@ -1911,7 +1917,7 @@ public final class HarpyActivity extends Activity
         }
 
         // TRANSITION_TAB
-        float shift = dp(28) * (direction >= 0 ? 1f : -1f);
+        float shift = dp(28) * (direction >= 0 ? 1f : -1f) * rtlSign;
         float startShift = (currentIndex == PAGE_DRAWER && activeListTabId.isEmpty()) ? 0f : shift;
         nextView.setTranslationX(startShift);
         nextView.setAlpha(0f);
@@ -2041,14 +2047,14 @@ public final class HarpyActivity extends Activity
             label.setTextColor(fg);
             label.setVisibility(selected ? View.VISIBLE : View.GONE);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(-2, -2);
-            labelParams.leftMargin = dp(8);
+            labelParams.setMarginStart(dp(8));
             label.setLayoutParams(labelParams);
             tab.addView(label);
         }
 
         int tabHeight = dp(compactMode ? 44 : 52);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, tabHeight);
-        params.leftMargin = dp(8);
+        params.setMarginStart(dp(8));
         HarpyA11y.tab(tab, dynamicLabel.isEmpty() ? spec.displayName() : dynamicLabel, selected);
         tab.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -2151,7 +2157,7 @@ public final class HarpyActivity extends Activity
                 label.setVisibility(selected ? View.VISIBLE : View.GONE);
                 LinearLayout.LayoutParams labelParams =
                         new LinearLayout.LayoutParams(-2, -2);
-                labelParams.leftMargin = dp(8);
+                labelParams.setMarginStart(dp(8));
                 label.setLayoutParams(labelParams);
                 tab.addView(label);
             }
@@ -2159,7 +2165,7 @@ public final class HarpyActivity extends Activity
 
         int tabHeight = dp(compactMode ? 44 : 52);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, tabHeight);
-        if (index > 0) params.leftMargin = dp(8);
+        if (index > 0) params.setMarginStart(dp(8));
         tab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -2234,7 +2240,7 @@ public final class HarpyActivity extends Activity
         });
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2);
         params.gravity = Gravity.BOTTOM | Gravity.END;
-        params.rightMargin = dp(16);
+        params.setMarginEnd(dp(16));
         params.bottomMargin = navBarHeight
                 + (bottomAppBar ? dp((compactMode ? 50 : 60) + 16) : dp(16));
         fab.setLayoutParams(params);
