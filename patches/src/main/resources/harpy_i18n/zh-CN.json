@@ -1771,5 +1771,8 @@
   "dm.invite_preview_failed": "无法加载邀请预览",
   "dm.invite_invalid": "无效的邀请链接",
   "dm.invite_joined": "已加入会话",
-  "dm.invite_join_failed": "通过邀请加入失败"
+  "dm.invite_join_failed": "通过邀请加入失败",
+  "login.sign_in_with_x": "使用 X 登录",
+  "login.add_account_with_x": "在 X 中添加账号",
+  "login.native_handoff_hint": "将调用 X 原生登录（支持最近登录、2FA 和通行密钥），完成后自动返回 Harpy"
 }

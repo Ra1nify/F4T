@@ -496,19 +496,16 @@ public final class HarpyActivity extends Activity
         loginOverlayInitialAccountCount = HarpyAccount.listAccounts(this).size();
         loginPage = new LoginPage(this, new LoginPage.Host() {
             @Override
-            public void onLoginSuccess(StockLoginClient.LoginAccount account) {
-                final long savedUid = account != null ? account.userId : 0L;
-                activateAndFinishLogin(savedUid, 0);
-            }
-
-            @Override
             public void onCancel() {
                 dismissAddAccountOverlay();
             }
 
             @Override
             public void onOpenStockLogin() {
-                Intent stockIntent = new Intent();
+                Intent stockIntent = addMode
+                        ? new Intent(Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://x.com/i/flow/login"))
+                        : new Intent();
                 stockIntent.setComponent(new android.content.ComponentName(
                         getPackageName(), "com.x.android.main.MainActivity"));
                 try {
@@ -520,45 +517,6 @@ public final class HarpyActivity extends Activity
                 addMode, addMode);
         rootView.addView(loginPage.getView(), new FrameLayout.LayoutParams(-1, -1));
         showsLoginOverlay = true;
-        loginPage.startFlow();
-    }
-
-    private void activateAndFinishLogin(final long savedUid, final int attempt) {
-        if (savedUid <= 0L || HarpyAccount.readActiveUserId(this) == savedUid) {
-            handleLoginSuccess();
-            return;
-        }
-        HarpyAccount.switchAccount(savedUid, new Runnable() {
-            @Override
-            public void run() {
-                if (isFinishing() || isDestroyed()) return;
-                if (!showsLoginOverlay || loginPage == null) return;
-                if (HarpyAccount.readActiveUserId(HarpyActivity.this) == savedUid) {
-                    handleLoginSuccess();
-                    return;
-                }
-                if (attempt < 1) {
-                    activateAndFinishLogin(savedUid, attempt + 1);
-                    return;
-                }
-                android.util.Log.w("F4THarpy",
-                        "new account activation not confirmed uid=" + savedUid);
-                if (loginPage != null) {
-                    loginPage.showActivationFailure(
-                            HarpyI18n.t("login.account_not_ready",
-                                    "account session is not ready yet"),
-                            new Runnable() {
-                                @Override
-                                public void run() {
-                                    if (!isFinishing() && !isDestroyed()
-                                            && showsLoginOverlay) {
-                                        activateAndFinishLogin(savedUid, 0);
-                                    }
-                                }
-                            });
-                }
-            }
-        });
     }
 
     private void dismissAddAccountOverlay() {
@@ -1378,10 +1336,6 @@ public final class HarpyActivity extends Activity
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (showsLoginOverlay && loginPage != null
-                && loginPage.onActivityResult(requestCode, resultCode, data)) {
-            return;
-        }
         if (currentPage != null) {
             currentPage.onActivityResult(requestCode, resultCode, data);
         }

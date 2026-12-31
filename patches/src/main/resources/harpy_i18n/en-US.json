@@ -1771,5 +1771,8 @@
   "dm.invite_preview_failed": "could not load invite preview",
   "dm.invite_invalid": "invalid invite link",
   "dm.invite_joined": "joined conversation",
-  "dm.invite_join_failed": "failed to join via invite"
+  "dm.invite_join_failed": "failed to join via invite",
+  "login.sign_in_with_x": "sign in with X",
+  "login.add_account_with_x": "add account in X",
+  "login.native_handoff_hint": "uses X's native sign-in (recent logins, 2FA & passkeys) and returns to Harpy automatically"
 }

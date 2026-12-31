@@ -30,7 +30,6 @@ final class BackendInstaller {
         if (appCtx != null) {
             ensureHostSpecLoaded(appCtx);
             app.ra1nify.f4t.extension.twitter.stock.StockMediaUploader.setAppContext(appCtx);
-            app.ra1nify.f4t.extension.twitter.stock.StockLoginAuth.setAppContext(appCtx);
         }
         ensureInstalled();
     }
@@ -69,10 +68,6 @@ final class BackendInstaller {
                     } else if ("xchat".equals(key)) {
                         XChatBridge.registerClasses(value);
                         entries++;
-                    } else if ("attestation".equals(key)) {
-                        app.ra1nify.f4t.extension.twitter.stock.StockLoginAuth
-                                .registerAttestationSpec(value);
-                        entries++;
                     }
                 }
                 if (app.ra1nify.f4t.extension.twitter.stock.OperationIdRegistry
@@ -100,10 +95,6 @@ final class BackendInstaller {
 
     static synchronized void ensureInstalled() {
         ensureHostSpecLoaded(HarpyAccount.getAppContext());
-        if (!app.ra1nify.f4t.extension.twitter.backend.HarpyLoginTransport.isReady()) {
-            app.ra1nify.f4t.extension.twitter.backend.HarpyLoginTransport.install(
-                    new app.ra1nify.f4t.extension.twitter.stock.StockLoginTransport());
-        }
         if (app.ra1nify.f4t.extension.twitter.backend.HarpyBackend.isInstalled()) return;
         app.ra1nify.f4t.extension.twitter.backend.HarpyBackend.install(
                 new app.ra1nify.f4t.extension.twitter.stock.StockHarpyBackend(

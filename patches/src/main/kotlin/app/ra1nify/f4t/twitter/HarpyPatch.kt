@@ -71,16 +71,9 @@ val harpyPatch = patch(
         val apolloTypes = findApolloOperationTypes()
         val graphqlSpec = installGraphqlApiCapture(apolloTypes.adapterTypes)
         val xchatSpec = installXChatHooks()
-        val attestationSpec = resolveAttestationSpec()
         val (createPostClassName, graphqlRepoClassName) =
             resolveComposeClassNames(apolloTypes.operationInterfaces)
-        installHostSpecAsset(
-            createPostClassName,
-            graphqlRepoClassName,
-            graphqlSpec,
-            xchatSpec,
-            attestationSpec,
-        )
+        installHostSpecAsset(createPostClassName, graphqlRepoClassName, graphqlSpec, xchatSpec)
         installIconResources()
         val stockSplashThemeName = installManifestIdentity()
         installShortcuts()
@@ -1178,56 +1171,18 @@ private fun resolveComposeClassNames(operationInterfaces: Set<String>): Pair<Str
     return descriptorToClassName(createPostClassType) to descriptorToClassName(repoClassDesc)
 }
 
-/** Resolves hardware attestation interceptor, coordinator, and lifecycle methods structurally. */
-private fun resolveAttestationSpec(): String {
-    val interceptorDesc = findUniqueTypeClass("attestationInterceptor") { classDef ->
-        classDef.type.startsWith("Lcom/x/attestation/") &&
-            classDef.methods.any { it.hasStrings("X-Attest-Token") }
-    }
-    val coordinatorDesc = findUniqueTypeClass("attestationCoordinator") { classDef ->
-        classDef.type.startsWith("Lcom/x/attestation/") &&
-            classDef.methods.any { it.hasStrings("Attempt attestation") }
-    }
-    val coordinatorClass = mutableClassDefByOrNull(coordinatorDesc)
-        ?: throw PatchException("Attestation coordinator $coordinatorDesc vanished during scan")
-    val zeroArgVoidMethods = coordinatorClass.methods.filter { method ->
-        !AccessFlags.STATIC.isSet(method.accessFlags) &&
-            method.name != "<init>" &&
-            method.parameterTypes.isEmpty() &&
-            method.returnType == "V"
-    }
-    val startMethod = zeroArgVoidMethods.singleOrNull { it.hasStrings("Attempt attestation") }
-        ?: throw PatchException(
-            "expected single 0-arg void start method with \"Attempt attestation\" on $coordinatorDesc"
-        )
-    val resetMethod = zeroArgVoidMethods.singleOrNull { it.name != startMethod.name }
-        ?: throw PatchException(
-            "expected single 0-arg void reset method on $coordinatorDesc (found: ${zeroArgVoidMethods.map { it.name }})"
-        )
-    val spec = listOf(
-        "interceptor=${descriptorToClassName(interceptorDesc)}",
-        "coordinator=${descriptorToClassName(coordinatorDesc)}",
-        "startMethod=${startMethod.name}",
-        "resetMethod=${resetMethod.name}",
-    ).joinToString("|")
-    println("[twitter] Attestation types resolved: $spec")
-    return spec
-}
-
 /** Writes all patch-time resolved obfuscated class specs into assets/harpy_host_spec.txt. */
 private fun installHostSpecAsset(
     createPostClassName: String,
     graphqlRepoClassName: String,
     graphqlSpec: String,
     xchatSpec: String,
-    attestationSpec: String,
 ) {
     val entries = listOf(
         "createPost" to createPostClassName,
         "graphqlRepo" to graphqlRepoClassName,
         "graphql" to graphqlSpec,
         "xchat" to xchatSpec,
-        "attestation" to attestationSpec,
     )
     for ((key, value) in entries) {
         if (value.isBlank() || value.contains('\n') || value.contains('\r')) {

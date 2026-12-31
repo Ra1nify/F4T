@@ -219,50 +219,6 @@ public final class StockHttpJsonEngine {
         return last;
     }
 
-    /**
-     * Logged-out JSON POST used by the Harpy-owned OCF login flow. Reuses the host's
-     * Retrofit Call.Factory (Basic/OAuth2 + guest/device headers) and never bypasses
-     * this engine for login traffic.
-     */
-    public static HttpJsonResult executeLoginJsonPost(Object callFactory, String url,
-                                                       String jsonBody, String att,
-                                                       String guestToken) {
-        long start = System.currentTimeMillis();
-        if (callFactory == null) {
-            return new HttpJsonResult(0, false, null, null,
-                    "No host login Call.Factory", 0L, url);
-        }
-        Map<String, String> headers = new java.util.HashMap<>();
-        if (att != null && !att.isEmpty()) headers.put("att", att);
-        if (guestToken != null && !guestToken.isEmpty()) {
-            headers.put("X-Guest-Token", guestToken);
-        }
-        return executeRequest(callFactory, url, "POST",
-                jsonBody != null ? jsonBody : "{}", JSON_MEDIA_TYPE, start, headers);
-    }
-
-    /** Requests a guest token through the host's logged-out transport. */
-    public static HttpJsonResult executeLoginGuestActivate(Object callFactory, String url) {
-        long start = System.currentTimeMillis();
-        if (callFactory == null) {
-            return new HttpJsonResult(0, false, null, null,
-                    "No host login Call.Factory", 0L, url);
-        }
-        return executeRequest(callFactory, url, "POST", null, null, start, null);
-    }
-
-    /** Logged-out form POST (e.g. POST /oauth2/token grant_type=client_credentials). */
-    public static HttpJsonResult executeLoginFormPost(Object callFactory, String url,
-                                                      String formBody) {
-        long start = System.currentTimeMillis();
-        if (callFactory == null) {
-            return new HttpJsonResult(0, false, null, null,
-                    "No host login Call.Factory", 0L, url);
-        }
-        return executeRequest(callFactory, url, "POST",
-                formBody != null ? formBody : "", FORM_MEDIA_TYPE, start, null);
-    }
-
     /** Executes an authenticated REST GET request (e.g. /1.1/account/settings.json). */
     public static HttpJsonResult executeRestGet(long userId, String url) {
         long start = System.currentTimeMillis();
